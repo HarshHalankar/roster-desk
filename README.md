@@ -57,53 +57,101 @@ Also included: roster approval workflow (draft → pod lead review → published
 
 ### 1. How did you model employees, brands, processes, pods and their relationships?
 
-- **Process is the unit of coverage.** A brand has one or more processes. Each process carries its own *operating calendar* (which weekdays it runs, whether it closes on public holidays), *shift*, *minimum headcount*, and optional minimums for a weekday (`Fri=2`) or a date (`2026-12-24=3`).
-- **Assignment is the relationship.** An employee is linked to a process as **owner** (primary) or **backup**. This one table expresses every staffing pattern in the brief:
-  - single-resource brand = one employee owning every process of the brand;
-  - multi-employee brand = owners spread across processes, or several owners on one process;
-  - employee on several brands = several assignments;
-  - floaters = backup-only assignments.
-- **Pods** group employees and name a lead. They do not affect coverage, only views, approvals and notifications.
-- **Brand calendar and employee schedule are separate things.** The brand side is the process calendar and requirement. The employee side is: automatic offs, weekly off, public-holiday off, leave and comp-off (an overlay from the `leaves` table), unavailable weekdays (hard) and preferred off days (soft).
-- Employees with no owned process follow the processes they back up. A roster cell is `W`, `WO`, `PH`; `L` and `CO` are overlays, so removing a leave brings back the underlying plan.
+I made the **process** the unit of coverage, not the brand. A brand has one or more processes (CS, abandoned cart, NDR, retention), and each process carries its own operating calendar, shift, and minimum headcount. It can also have extra minimums for a weekday (`Fri=2`) or a specific date (`2026-12-24=3`).
+
+The link between people and work is a single **assignment** table: an employee is attached to a process as an *owner* or a *backup*. That one idea covers every staffing pattern in the brief:
+
+- a single-resource brand is one employee owning all of its processes
+- a multi-employee brand has owners spread across processes, or several owners on one process
+- an employee on several brands simply has several assignments
+- floaters are backup-only assignments
+
+**Pods** group employees and name a lead. They don't affect coverage; they only drive views, approvals and notifications. I kept the brand side (what must be covered) separate from the employee side (when someone can work: weekly off, public holidays, leave, comp-off, unavailable weekdays, preferred off days). Leave and comp-off are overlays, so removing one brings the underlying plan straight back.
 
 ### 2. How does the system generate a roster and decide it satisfies the constraints?
 
-**Generation** (`generate` in `engine.js`, deterministic, runs in about 100 ms for 36 people):
+Generation is deterministic and takes about 100 ms for 36 people:
 
-1. Fill automatic offs: days when none of an employee's processes operate (Sunday for Mon–Sat processes, holidays for holiday-closed ones) become `WO`/`PH`. A Sunday closure counts as that week's weekly off.
-2. Leave, comp-off, unavailable weekdays and locked manual edits are fixed.
-3. For each Monday–Sunday week, give every employee who still needs a weekly off one. Employees are handled **most-constrained first** (fewest safe days).
-4. For every candidate day the engine **re-evaluates coverage for the whole company** with that person off. A day is safe only if it creates no new shortfall and does not push their run of working days past 6.
-5. Among safe days it scores: preferred off day, spare cover, same pattern as last plan (stability), same weekday as last week, fair share of weekend offs, spread within a pod.
-6. If no safe day exists, the weekly off is still placed where it hurts least and the shortfall is reported. **Mandatory coverage outranks a preference, and the roster is never silently invalid.**
-7. A final pass enforces the consecutive-day limit, and a repair pass swaps weekly offs within a week to clear remaining shortfalls.
+1. Days when none of an employee's processes operate (Sundays, holiday closures) become automatic offs.
+2. Leave, comp-off, unavailable weekdays and manually locked edits are treated as fixed.
+3. For each Monday to Sunday week, everyone who still needs a weekly off gets one, starting with the most constrained people (fewest safe days).
+4. For every candidate day, the engine re-checks coverage across the whole company with that person off. A day is "safe" only if it creates no new shortfall and doesn't push their run past 6 working days.
+5. Among safe days, it prefers: their preferred off day, spare cover, the same pattern as last plan, a fair share of weekend offs, and spread within the pod.
+6. If no safe day exists, the off is placed where it hurts least and the shortfall is reported.
+7. A final pass enforces the consecutive-day limit, and a repair pass swaps weekly offs within a week to clear what's left.
 
-**Validation** (`validate`) is independent of the generator, so it also checks manual edits and imported data. Coverage for a process-day = owners working + manual covers + backups deployed. A backup can serve several processes of *one* brand, never two brands on the same day, and not while an owned process in another brand has an overlapping shift.
+Validation is a separate function from generation on purpose, so it also checks manual edits and imported data. Coverage for a process-day is owners working, plus manual covers, plus backups deployed. Rules are tiered:
 
-| Severity | Rules |
+| Severity | Examples |
 |---|---|
-| Mandatory | coverage shortfall (no one available / below minimum), no weekly off in a full week, more than 6 days in a row, working an unavailable weekday, process with no owner |
-| Warning | overlapping shifts across brands, 7-day process without headcount for weekly offs, one absence creating gaps in several brands, manual work on closed days, employee missing from roster |
+| Mandatory | coverage shortfall, no weekly off in a full week, more than 6 days in a row, working an unavailable weekday, process with no owner |
+| Warning | overlapping shifts across brands, a 7-day process without headcount for weekly offs, one absence creating gaps in several brands |
 | Preference | weekly off not on a preferred day |
 | Info | worked a public holiday (comp-off owed) |
 
 ### 3. How did you handle single-resource brands versus brands with multiple employees?
 
-- A single-resource brand has no internal redundancy, so every weekly off, leave or comp-off of its owner is a potential gap. The model therefore treats **backups as first-class**. The engine flags a 7-day single-owner process with no backup (`HEADCOUNT` warning) before any roster exists, and the generator places the owner's weekly off on a day their backup can cover, or on a day the brand is closed.
-- For multi-employee brands the same coverage maths applies per process. If one of three employees is out, the remaining owners and backups are evaluated against each process separately, and the *Changes* tab shows whether coverage holds.
-- Backups are shared across brands, so the engine guards against double-booking: a floater counted for Brand A is not also counted for Brand B on the same day.
-- When a gap cannot be avoided the resolver offers ranked, simulated fixes: add an already-working person as cover, swap a weekly off within the week, or call someone in on an off day (comp-off owed). Only fixes that clear the gap without creating new mandatory conflicts are shown.
+A single-owner brand has no redundancy, so every weekly off, leave or comp-off of that owner is a possible gap. That's why backups are first-class in the model. The engine warns about a 7-day single-owner process with no backup before a roster even exists, and the generator tries to put the owner's weekly off on a day the backup can cover or the brand is closed.
+
+For multi-employee brands the same coverage maths runs per process. If one of three people is out, the remaining owners and backups are checked against each process separately, and the Changes tab shows whether coverage holds. Backups are shared across brands, so the engine blocks double-booking: a floater counted for Brand A can't also count for Brand B that day, and can't be deployed while they have an overlapping shift elsewhere.
+
+### 4. What happens when an employee manages all processes for a brand but is unavailable on a required working day?
+
+First, the system treats the absence as a fact, not something to negotiate. Approved leave, comp-off and unavailable weekdays are fixed inputs, so the roster can't quietly schedule that person anyway.
+
+Then coverage is recalculated for that day:
+
+- **If a backup is free**, they're counted as cover and the day passes. The backup has to be free of another brand's work that day and have no overlapping shift.
+- **If nobody is available**, the day shows as a mandatory shortfall (`0/1` in red on the Coverage tab) and shows up on the Conflicts tab grouped by process.
+
+For those gaps the resolver offers ranked fixes, each one simulated first: add someone who is already working as cover, swap a weekly off within that week, or call someone in on their off day (with a comp-off owed). A fix is only shown if it clears the gap without creating a new mandatory conflict. On the Changes tab you can choose to just flag the gap or re-plan the month around it. Lumen Lighting and Tulsi Teas in the sample data are set up this way on purpose, so you can see it straight away.
+
+### 5. How does your system handle conflicting requirements or insufficient staffing?
+
+I ranked the rules instead of trying to satisfy everything equally. Mandatory rules (coverage, a weekly off, the 6-day limit, unavailable days) always outrank preferences, so a preferred off day is the first thing to give way. If a person's weekly off can't go anywhere safe, it's placed where it hurts least and the shortfall is reported. The roster is never silently invalid.
+
+When two mandatory things genuinely clash, for example one owner, no backup and a leave day, the system doesn't pick a winner behind the scenes. It leaves the conflict visible, says which process and which days, and shows the options with their side effects. Staffing problems are also flagged early as warnings, such as a 7-day process without enough headcount for weekly offs, or one absence opening gaps in several brands. The decision on which trade-off to take stays with a person.
+
+### 6. Which parts of the process did you automate, and which did you leave under human control? Why?
+
+**Automated:** generating the roster, validating it, simulating the impact of an edit, finding and ranking possible fixes, and logging notifications when a published roster changes. These are repetitive, rule-based, and easy to get wrong by hand across 36 people and 36 processes.
+
+**Left to people:** approving leave and comp-off (treated as approved inputs), choosing which fix to apply, locking manual edits, and the approval flow itself (draft, pod lead review, published). The tool shows the impact and ranks the options, but nothing changes until someone clicks.
+
+My reasoning is that the engine knows the rules but not the context. It doesn't know a client is launching a sale, that someone is burnt out, or that a pod lead has agreed something informally. Someone also has to be accountable for a published roster, so I wanted the tool to make the decision easy and well-informed rather than make it silently.
+
+### 7. If the company doubled its team and brand count, what would you change?
+
+I haven't measured it at that size, so this is reasoning, not benchmarks. The part most likely to hurt is step 4 of generation: re-checking whole-company coverage for every candidate day. At double the people and brands that cost grows noticeably. What I'd change:
+
+- **Incremental coverage:** keep an index of coverage per process-day and update only the processes an employee touches, instead of recomputing everything.
+- **A real solver:** move from the greedy heuristic to a constraint solver (ILP or CP-SAT) for tighter, globally better plans, keeping the current engine as the fast fallback and validator.
+- **A backend:** a database, multiple users, roles and permissions, and an audit log. `localStorage` is fine for one person and not for a team.
+- **Shared floaters at scale:** generate per pod first, then allocate the shared floater pool in a second pass so one pod doesn't use up backups the others need.
+- **Real-world calendars:** regional holidays and per-region rules, plus month-to-month carry-over.
+
+### 8. If you had one more week, what would you improve first?
+
+Month-to-month carry-over. Right now each month starts a fresh run count, so someone could work 6 days at the end of one month and 6 more at the start of the next without the system noticing. That's a real correctness gap, not a nice-to-have, so it comes before any new feature.
+
+After that, in order: side-by-side comparison of alternative roster plans, an operations-manager approval step after the pod lead, Excel and Google Sheets export alongside CSV, and plain-language explanations of conflicts ("Tulsi Teas has 0 of 1 on 24 Dec because Meera is on leave and has no backup"). I'd also add more tests around the backup-sharing rules, since that's the most intricate logic.
 
 ---
 
-## Assumptions
+## Optional extras: status
 
-- One weekly off per Monday–Sunday week. Month-edge weeks with fewer than 5 days need none, but the 6-day run limit still applies. A week containing two or more leave/holiday days needs no separate weekly off. All of these are in `settings` and easy to change.
-- Working a public holiday earns a comp-off (shown as info). Leaves and comp-offs are treated as approved inputs.
-- Previous-month carry-over is not modelled; each month starts a fresh run count.
-- Shifts are coarse windows (Morning, General, Evening, Night). Two brands on the same person must not overlap.
-- Holidays in the sample are national ones only; regional holidays can be added in *Setup → Holidays*.
+| Feature | Status | Notes |
+|---|---|---|
+| Fair distribution of weekly offs | Done | Scoring favours a fair share of weekend offs and spread within a pod |
+| Preference-based scheduling | Done | Preferred off days are soft; unavailable weekdays are hard |
+| Regeneration after leave or availability changes | Partial | Re-plan is available from the Changes tab on demand, not triggered automatically |
+| Backup resource recommendations | Done | Resolver ranks simulated fixes, including backup cover |
+| Comparing alternative roster plans | Partial | Each cell edit shows the impact of every option; no full plan-vs-plan view yet |
+| Approval workflow | Done | Draft, pod lead review, published |
+| Notifications when a published roster changes | Done | In-app notifications log |
+| Export | Partial | CSV only; Excel and Google Sheets not built |
+| AI-assisted conflict explanations | Not built | The resolver is rule-based, no AI |
+| Adding brands, pods and processes dynamically | Done | Setup tab, no code changes needed |
 
 ## Project layout
 
@@ -119,6 +167,6 @@ scripts/          Playwright helpers used for screenshots
 APPROACH.md       short approach note
 ```
 
-## Ideas not built
+
 
 Multi-month carry-over, per-employee shift rotation, optimisation (ILP/CP-SAT) for tighter plans, multi-user persistence with a backend.
