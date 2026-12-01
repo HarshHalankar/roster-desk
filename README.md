@@ -2,7 +2,7 @@
 
 A browser-based roster management tool for an operations team that runs support and operational processes (CS, abandoned cart, NDR, retention…) for many D2C brands. It generates a monthly roster for the whole team, checks coverage for every brand and process, flags conflicts before publishing, and shows the impact of a change before you commit to it.
 
-- **Live app:** `<add your deployed URL here>`
+- **Live app:** `https://harshhalankar.github.io/roster-desk`
 - **Stack:** plain HTML, CSS and JavaScript. No framework, no backend, no build step required. The scheduling engine (`src/engine.js`) is a pure module with no DOM access, so it runs in the browser and in Node (tests).
 - **Data:** stored in the browser (`localStorage`). *Setup → Data* exports, imports and resets it.
 
