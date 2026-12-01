@@ -1,0 +1,7 @@
+{
+  "name": "roster-desk",
+  "version": "1.0.0",
+  "description": "Smart roster management for multi-brand operations teams",
+  "scripts": { "test": "node --test tests/engine.test.js", "build": "node build.js", "start": "python3 -m http.server 8080" },
+  "license": "MIT"
+}

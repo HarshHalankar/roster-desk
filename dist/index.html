@@ -1,0 +1,1500 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Roster Desk</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Roster Desk: dense operations console. Layout: top bar, tab strip, one working surface at a time.
+   Palette: cool paper neutrals, deep teal accent, semantic status colours kept separate from the accent. */
+:root {
+  --bg: #f1f4f3; --panel: #ffffff; --panel2: #f6f9f8; --ink: #14202a; --muted: #55646f;
+  --line: #dae2e0; --line2: #c6d2cf;
+  --accent: #0d6e66; --accent-soft: #d8eeea; --accent-ink: #ffffff;
+  --ok: #1d7448; --ok-bg: #e0f1e7;
+  --err: #b42318; --err-bg: #fde6e3;
+  --warn: #8a5600; --warn-bg: #fbeed0;
+  --pref: #2a5aa8; --pref-bg: #e0eaf9;
+  --c-w: #e8f3ec; --c-wo: #dbe3f1; --c-ph: #f5e4bc; --c-l: #e8ddf2; --c-co: #d3ecef;
+  --sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1514; --panel: #162120; --panel2: #1b2928; --ink: #e5eeec; --muted: #9db0ab;
+    --line: #2a3a38; --line2: #3a4d4a; --accent: #4cc2b4; --accent-soft: #17403c; --accent-ink: #072a26;
+    --ok: #62d09a; --ok-bg: #173a2a; --err: #ff8f84; --err-bg: #4a1f1b; --warn: #f1c066; --warn-bg: #43330f;
+    --pref: #8db7ff; --pref-bg: #1c2f50;
+    --c-w: #1c3328; --c-wo: #26334d; --c-ph: #4a3c14; --c-l: #38294d; --c-co: #173d44;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1514; --panel: #162120; --panel2: #1b2928; --ink: #e5eeec; --muted: #9db0ab;
+  --line: #2a3a38; --line2: #3a4d4a; --accent: #4cc2b4; --accent-soft: #17403c; --accent-ink: #072a26;
+  --ok: #62d09a; --ok-bg: #173a2a; --err: #ff8f84; --err-bg: #4a1f1b; --warn: #f1c066; --warn-bg: #43330f;
+  --pref: #8db7ff; --pref-bg: #1c2f50;
+  --c-w: #1c3328; --c-wo: #26334d; --c-ph: #4a3c14; --c-l: #38294d; --c-co: #173d44;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 40px;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+.shell { max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
+h2 { font-size: 16px; font-weight: 600; }
+h3 { font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+small, .muted { color: var(--muted); }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+
+/* top bar */
+.top { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand b { font-size: 19px; letter-spacing: -.01em; }
+.top-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.monthnav { display: flex; align-items: center; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+.monthnav b { min-width: 118px; text-align: center; font-weight: 600; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--panel2); border: 1px solid var(--line); white-space: nowrap; }
+.pill.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.pill.err { background: var(--err-bg); color: var(--err); border-color: transparent; }
+.pill.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.pill.pref { background: var(--pref-bg); color: var(--pref); border-color: transparent; }
+.pill.acc { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+
+/* buttons */
+.btn { border: 1px solid var(--line2); background: var(--panel); border-radius: 7px; padding: 6px 11px; cursor: pointer; font-weight: 500; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: var(--err); }
+.btn.sm { padding: 3px 8px; font-size: 12.5px; }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* tabs */
+.tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+.tab { background: none; border: 0; padding: 9px 14px; cursor: pointer; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.badge { font-size: 11px; min-width: 18px; text-align: center; padding: 0 5px; border-radius: 99px; background: var(--err-bg); color: var(--err); font-weight: 700; }
+
+/* panels */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.panel > .hd { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cols { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.cols > * { min-width: 0; }
+.kpis { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.kpi b { display: block; font-size: 24px; font-family: var(--mono); letter-spacing: -.02em; }
+.kpi.err b { color: var(--err); } .kpi.ok b { color: var(--ok); } .kpi.warn b { color: var(--warn); }
+.banner { padding: 10px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.banner.err { background: var(--err-bg); color: var(--err); }
+.banner.ok { background: var(--ok-bg); color: var(--ok); }
+.empty { text-align: center; padding: 40px 16px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.empty p { max-width: 56ch; margin: 0; color: var(--muted); }
+
+/* toolbars & forms */
+.bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.seg button { border: 0; background: none; padding: 5px 12px; cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+select, input[type=text], input[type=number], input[type=date], textarea { background: var(--panel); border: 1px solid var(--line2); border-radius: 6px; padding: 4px 7px; max-width: 100%; }
+textarea { width: 100%; font-family: var(--mono); font-size: 12px; }
+label.f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); font-weight: 500; }
+.formrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+
+/* roster grid */
+.gridwrap { overflow: auto; max-height: 68vh; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table.g { border-collapse: separate; border-spacing: 0; font-size: 12px; }
+table.g th, table.g td { padding: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+table.g thead th { position: sticky; top: 0; background: var(--panel2); z-index: 3; height: 38px; font-weight: 500; }
+table.g .sl { position: sticky; left: 0; z-index: 2; background: var(--panel); text-align: left; min-width: 170px; max-width: 220px; padding: 3px 8px; }
+table.g thead .sl { z-index: 4; background: var(--panel2); }
+table.g .dh { min-width: 31px; width: 31px; text-align: center; line-height: 1.15; }
+table.g .dh small { display: block; font-size: 10px; }
+table.g .dh.we { background: color-mix(in srgb, var(--panel2) 80%, var(--c-wo)); }
+table.g .dh.ph { background: var(--c-ph); color: var(--warn); }
+table.g .emp b { font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table.g .emp small { display: block; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table.g tr.grp td { background: var(--panel2); font-weight: 600; font-size: 11.5px; letter-spacing: .03em; padding: 3px 8px; position: sticky; left: 0; }
+.cell { width: 31px; height: 30px; text-align: center; vertical-align: middle; cursor: pointer; position: relative; font-family: var(--mono); font-size: 11px; font-weight: 500; }
+.cell:hover { outline: 2px solid var(--accent); outline-offset: -2px; z-index: 1; }
+.c-W { background: var(--c-w); color: var(--muted); }
+.c-WO { background: var(--c-wo); }
+.c-PH { background: var(--c-ph); }
+.c-L { background: var(--c-l); }
+.c-CO { background: var(--c-co); }
+.cell.wh { box-shadow: inset 0 0 0 2px var(--warn); }
+.cell.man::after { content: ''; position: absolute; top: 2px; left: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.cell.gap::before { content: ''; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--err); }
+.mx { text-align: center; font-family: var(--mono); font-size: 11px; height: 28px; min-width: 31px; }
+.mx.ok { background: var(--c-w); color: var(--ok); }
+.mx.short { background: var(--err-bg); color: var(--err); font-weight: 700; cursor: pointer; }
+.mx.short:hover { outline: 2px solid var(--err); outline-offset: -2px; }
+.mx.closed { color: var(--line2); background: var(--panel2); }
+table.g tfoot td, table.g tfoot th { background: var(--panel2); font-family: var(--mono); font-size: 11px; text-align: center; height: 26px; position: sticky; z-index: 2; }
+table.g tfoot th.sl { z-index: 3; font-family: var(--sans); }
+table.g tfoot tr:not(:last-child) > * { bottom: 26px; }
+table.g tfoot tr:last-child > * { bottom: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); align-items: center; }
+.legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -3px; margin-right: 4px; border: 1px solid var(--line); }
+
+/* issues */
+.issue { padding: 8px 10px; border: 1px solid var(--line); border-left-width: 4px; border-radius: 6px; background: var(--panel); display: flex; flex-direction: column; gap: 3px; }
+.issue.error { border-left-color: var(--err); } .issue.warn { border-left-color: var(--warn); } .issue.pref { border-left-color: var(--pref); } .issue.info { border-left-color: var(--line2); }
+.issue .row { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; align-items: center; }
+.stack { display: flex; flex-direction: column; gap: 8px; }
+details.grp { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+details.grp > summary { cursor: pointer; padding: 9px 12px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; list-style: none; font-weight: 600; }
+details.grp > summary::-webkit-details-marker { display: none; }
+details.grp > summary::before { content: '▸'; color: var(--muted); }
+details.grp[open] > summary::before { content: '▾'; }
+details.grp .stack { padding: 0 12px 12px; }
+.sugg { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.sg { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; background: var(--panel2); border-radius: 6px; padding: 6px 8px; }
+.sg .t { flex: 1 1 260px; min-width: 0; }
+
+/* strip chart */
+.strip { display: flex; align-items: flex-end; gap: 2px; height: 74px; }
+.strip div { flex: 1; min-width: 5px; border-radius: 2px 2px 0 0; background: var(--ok); opacity: .75; position: relative; }
+.strip div.bad { background: var(--err); opacity: 1; }
+.strip-lab { display: flex; gap: 2px; font-size: 10px; color: var(--muted); font-family: var(--mono); }
+.strip-lab span { flex: 1; min-width: 5px; text-align: center; overflow: hidden; }
+
+/* setup tables */
+.tbl-wrap { overflow-x: auto; }
+table.t { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.t th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line2); white-space: nowrap; }
+table.t td { padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.t input[type=text] { width: 100%; min-width: 120px; }
+table.t input[type=number] { width: 64px; }
+.days { display: inline-flex; gap: 2px; }
+.days button { width: 27px; height: 24px; border: 1px solid var(--line2); background: var(--panel); border-radius: 4px; cursor: pointer; font-size: 10.5px; padding: 0; }
+.days button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.brandblock { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; background: var(--panel); }
+.brandblock > .hd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; background: var(--panel2); border-radius: 8px 8px 0 0; }
+.brandblock > .hd input { font-weight: 600; width: 220px; }
+
+/* modal */
+.scrim { position: fixed; inset: 0; background: rgba(8, 20, 20, .55); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 14px 14px; z-index: 50; overflow: auto; }
+.modal { background: var(--panel); border-radius: 12px; border: 1px solid var(--line2); width: min(640px, 100%); padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.modal.wide { width: min(880px, 100%); }
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.opt { text-align: left; border: 1px solid var(--line2); border-radius: 8px; padding: 8px 10px; background: var(--panel); cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.opt:hover { border-color: var(--accent); }
+.opt.cur { border-color: var(--accent); background: var(--accent-soft); }
+.opt small { font-size: 12px; }
+.tag-err { color: var(--err); font-weight: 600; } .tag-ok { color: var(--ok); font-weight: 600; }
+
+/* employee calendar */
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal .dn { text-align: center; font-size: 11px; color: var(--muted); font-weight: 600; }
+.cal .day { border: 1px solid var(--line); border-radius: 6px; min-height: 58px; padding: 4px 6px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; font-size: 12px; }
+.cal .day b { font-family: var(--mono); font-size: 11px; color: var(--muted); font-weight: 500; }
+.cal .day.blank { border: 0; cursor: default; }
+.cal .day span { font-weight: 600; font-size: 12px; }
+.statrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.stat { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; background: var(--panel); min-width: 84px; }
+.stat b { display: block; font-family: var(--mono); font-size: 18px; }
+.prose { max-width: 78ch; display: flex; flex-direction: column; gap: 10px; }
+.prose h3 { margin-top: 8px; font-size: 14px; }
+.prose ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.log li { margin-bottom: 4px; }
+.toast { position: fixed; bottom: max(14px, env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; z-index: 60; max-width: 90vw; }
+@media (max-width: 640px) {
+  .brand b { font-size: 17px; }
+  table.g .sl { min-width: 128px; }
+  .panel { padding: 10px; }
+}
+
+</style>
+</head><body>
+<div class="shell" id="app"></div>
+<script>
+/* Roster Desk scheduling engine.
+ * Pure JS, no DOM. Works in the browser (window.Engine) and in Node (require).
+ *
+ * Concepts
+ *  - A process (e.g. "Aurora · CS") has an OPERATING CALENDAR and a required headcount per day.
+ *  - An employee is assigned to processes as PRIMARY (dedicated owner) or BACKUP (cover only).
+ *  - A roster cell is the employee's own day: W (working), WO (weekly off), PH (holiday off).
+ *    Leave (L) and comp-off (CO) are overlays taken from the leaves table.
+ *  - Coverage for a process on a day = primary owners working + backups deployed.
+ *    A backup can be deployed to only one brand per day (see evalDay).
+ */
+(function (root) {
+  'use strict';
+
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const SHIFTS = {
+    MOR: { label: 'Morning 06–14', s: 6, e: 14 },
+    GEN: { label: 'General 09–18', s: 9, e: 18 },
+    EVE: { label: 'Evening 14–22', s: 14, e: 22 },
+    NIGHT: { label: 'Night 22–06', s: 22, e: 30 },
+  };
+  const CALENDARS = {
+    ALL365: { label: '365 days (Sundays & holidays included)', closedDow: [], phClosed: false },
+    DAILY_NO_PH: { label: 'Every day except public holidays', closedDow: [], phClosed: true },
+    NO_SUN_PH: { label: 'Mon–Sat, Sundays & holidays off', closedDow: [0], phClosed: true },
+    NO_SUN: { label: 'Mon–Sat incl. holidays, Sundays off', closedDow: [0], phClosed: false },
+    WEEKDAYS: { label: 'Mon–Fri, holidays off', closedDow: [0, 6], phClosed: true },
+  };
+  const REASON = { WO: 'weekly off', PH: 'public holiday off', L: 'on leave', CO: 'comp-off' };
+  const DEFAULT_SETTINGS = { maxConsecutive: 6, restExemption: 2 };
+
+  /* ---------- dates ---------- */
+  const pad = (n) => String(n).padStart(2, '0');
+  const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+  const fmt = (dt) => dt.toISOString().slice(0, 10);
+  const addDays = (s, n) => { const d = parse(s); d.setUTCDate(d.getUTCDate() + n); return fmt(d); };
+  const dow = (s) => parse(s).getUTCDay();
+  function monthDays(ym) {
+    const [y, m] = ym.split('-').map(Number);
+    const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return Array.from({ length: n }, (_, i) => `${y}-${pad(m)}-${pad(i + 1)}`);
+  }
+  function weekChunks(days) {
+    const out = []; let cur = [];
+    for (const d of days) { if (dow(d) === 1 && cur.length) { out.push(cur); cur = []; } cur.push(d); }
+    if (cur.length) out.push(cur);
+    return out;
+  }
+  function rangeDates(from, to) {
+    const out = []; let d = from; let guard = 0;
+    while (d <= to && guard++ < 400) { out.push(d); d = addDays(d, 1); }
+    return out;
+  }
+  const shortDate = (s) => `${DOW[dow(s)]} ${Number(s.slice(8))} ${parse(s).toLocaleString('en', { month: 'short', timeZone: 'UTC' })}`;
+  const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
+  let uidN = 0;
+  const uid = (p) => `${p}${Date.now().toString(36)}${(uidN++).toString(36)}`;
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+
+  /* ---------- process rules ---------- */
+  function calOf(p) {
+    if (p.calendar === 'CUSTOM') return { closedDow: p.closedDow || [], phClosed: !!p.phClosed };
+    return CALENDARS[p.calendar] || CALENDARS.NO_SUN_PH;
+  }
+  function operates(p, d, hol) {
+    const c = calOf(p);
+    if (c.closedDow.includes(dow(d))) return false;
+    if (c.phClosed && hol.has(d)) return false;
+    return true;
+  }
+  /** Required headcount for a process on a date (0 when the process is closed). */
+  function required(p, d, hol) {
+    if (p.dateMin && p.dateMin[d] != null) return Number(p.dateMin[d]);
+    if (!operates(p, d, hol)) return 0;
+    const w = dow(d);
+    if (p.dayMin && p.dayMin[w] != null) return Number(p.dayMin[w]);
+    return p.minCoverage == null ? 1 : Number(p.minCoverage);
+  }
+  function shiftsOverlap(a, b) {
+    const A = SHIFTS[a] || SHIFTS.GEN, B = SHIFTS[b] || SHIFTS.GEN;
+    for (const off of [-24, 0, 24]) if (A.s < B.e + off && B.s + off < A.e) return true;
+    return false;
+  }
+
+  /* ---------- context ---------- */
+  function buildCtx(state, ym) {
+    const days = monthDays(ym);
+    const hol = new Set(state.holidays.map((h) => h.date));
+    const emp = {}, proc = {}, brand = {}, pod = {};
+    state.employees.forEach((e) => (emp[e.id] = e));
+    state.processes.forEach((p) => (proc[p.id] = p));
+    state.brands.forEach((b) => (brand[b.id] = b));
+    state.pods.forEach((p) => (pod[p.id] = p));
+    const prim = {}, back = {}, empPrim = {}, empBack = {};
+    state.processes.forEach((p) => { prim[p.id] = []; back[p.id] = []; });
+    state.employees.forEach((e) => { empPrim[e.id] = []; empBack[e.id] = []; });
+    state.assignments.forEach((a) => {
+      if (!emp[a.empId] || !proc[a.processId]) return;
+      const [pl, el] = a.role === 'backup' ? [back, empBack] : [prim, empPrim];
+      if (!pl[a.processId].includes(a.empId)) pl[a.processId].push(a.empId);
+      if (!el[a.empId].includes(a.processId)) el[a.empId].push(a.processId);
+    });
+    const req = {};
+    state.processes.forEach((p) => { req[p.id] = {}; days.forEach((d) => (req[p.id][d] = required(p, d, hol))); });
+    const leave = {};
+    state.leaves.forEach((l) => { (leave[l.empId] = leave[l.empId] || {})[l.date] = l.type; });
+    const covers = {};
+    (state.covers || []).forEach((c) => { if (c.date.startsWith(ym)) (covers[c.date] = covers[c.date] || []).push(c); });
+    return {
+      ym, days, hol, emp, proc, brand, pod, prim, back, empPrim, empBack, req, leave, covers,
+      emps: state.employees, procs: state.processes, chunks: weekChunks(days),
+      settings: Object.assign({}, DEFAULT_SETTINGS, state.settings || {}),
+    };
+  }
+  /** Does any process owned by this employee operate that day? Employees with no primary process follow Mon–Sat, holidays off. */
+  function empOps(ctx, e, d) {
+    let ps = ctx.empPrim[e.id];
+    if (!ps.length) ps = ctx.empBack[e.id]; // floaters follow the processes they back up
+    if (!ps.length) return dow(d) !== 0 && !ctx.hol.has(d); // pure office role: Mon–Sat, holidays off
+    return ps.some((pid) => ctx.req[pid][d] > 0);
+  }
+  /** Automatic (non-editable) off day: PH when the day is a holiday, otherwise WO. null when the employee should work. */
+  function baseOff(ctx, e, d) {
+    if (!empOps(ctx, e, d) || (e.unavailDow || []).includes(dow(d))) return ctx.hol.has(d) ? 'PH' : 'WO';
+    return null;
+  }
+  function cellOf(ctx, ro, eid, d) {
+    const lv = ctx.leave[eid] && ctx.leave[eid][d];
+    if (lv) return { s: lv === 'COMPOFF' ? 'CO' : 'L' };
+    const c = ro && ro.cells && ro.cells[eid] && ro.cells[eid][d];
+    if (c) return c;
+    const b = baseOff(ctx, ctx.emp[eid], d);
+    return { s: b || 'W', a: !!b, u: true };
+  }
+
+  /* ---------- coverage on one day ---------- */
+  function backupEligible(ctx, eid, pid, d, isW) {
+    const p = ctx.proc[pid];
+    for (const q of ctx.empPrim[eid]) {
+      const qp = ctx.proc[q];
+      if (qp.brandId === p.brandId) continue;
+      if (ctx.req[q][d] > 0 && shiftsOverlap(qp.shift, p.shift)) return false;
+    }
+    return true;
+  }
+  /**
+   * Resolve coverage for every process on date d.
+   * Primary owners count directly. Manual covers count next. Remaining gaps are filled from working backups,
+   * most-constrained process first; a backup may serve several processes of ONE brand but never two brands in a day.
+   */
+  function evalDay(ctx, d, isW) {
+    const res = {}; const dep = {};
+    for (const p of ctx.procs) {
+      const r = ctx.req[p.id][d];
+      if (!r) continue;
+      const primary = ctx.prim[p.id].filter(isW);
+      res[p.id] = { req: r, primary, deployed: [], cover: [], have: primary.length, busy: [] };
+    }
+    for (const c of ctx.covers[d] || []) {
+      const x = res[c.processId];
+      if (!x || !isW(c.empId) || x.primary.includes(c.empId) || x.deployed.includes(c.empId)) continue;
+      x.deployed.push(c.empId); x.cover.push(c.empId); x.have++; dep[c.empId] = ctx.proc[c.processId].brandId;
+    }
+    const needy = Object.keys(res).filter((id) => res[id].have < res[id].req);
+    const cands = {};
+    for (const id of needy) {
+      cands[id] = ctx.back[id].filter((e) => isW(e) && !res[id].primary.includes(e) && !res[id].deployed.includes(e) && backupEligible(ctx, e, id, d, isW));
+    }
+    needy.sort((a, b) => cands[a].length - cands[b].length || (a < b ? -1 : 1));
+    for (const id of needy) {
+      const x = res[id]; const b = ctx.proc[id].brandId;
+      while (x.have < x.req) {
+        const free = cands[id].filter((e) => !x.deployed.includes(e) && (dep[e] === undefined || dep[e] === b));
+        if (!free.length) break;
+        free.sort((p, q) => (dep[p] === b ? -1 : 0) - (dep[q] === b ? -1 : 0) || ctx.empBack[p].length - ctx.empBack[q].length || (p < q ? -1 : 1));
+        x.deployed.push(free[0]); x.have++; dep[free[0]] = b;
+      }
+      x.busy = cands[id].filter((e) => !x.deployed.includes(e));
+    }
+    let shortage = 0;
+    for (const id in res) shortage += Math.max(0, res[id].req - res[id].have);
+    return { res, shortage };
+  }
+  /** Coverage for the whole month: byDate[date][processId] = {req, primary, deployed, have, off:[{id,s}]} */
+  function computeCoverage(ctx, ro) {
+    const byDate = {};
+    for (const d of ctx.days) {
+      const isW = (eid) => cellOf(ctx, ro, eid, d).s === 'W';
+      const { res } = evalDay(ctx, d, isW);
+      for (const pid in res) {
+        const off = [];
+        for (const eid of ctx.prim[pid].concat(ctx.back[pid])) {
+          const c = cellOf(ctx, ro, eid, d);
+          if (c.s !== 'W') off.push({ id: eid, s: c.s, role: ctx.prim[pid].includes(eid) ? 'primary' : 'backup' });
+        }
+        res[pid].off = off;
+      }
+      byDate[d] = res;
+    }
+    return byDate;
+  }
+
+  /* ---------- generator ---------- */
+  function generate(state, ym, opts) {
+    opts = Object.assign({ keepManual: true, stability: true }, opts || {});
+    const ctx = buildCtx(state, ym);
+    const prev = state.rosters[ym];
+    const maxRun = ctx.settings.maxConsecutive;
+    const grid = {};
+    for (const e of ctx.emps) {
+      grid[e.id] = {};
+      for (const d of ctx.days) {
+        const old = prev && prev.cells && prev.cells[e.id] && prev.cells[e.id][d];
+        if (opts.keepManual && old && old.m) { grid[e.id][d] = { s: old.s, m: true }; continue; }
+        const b = baseOff(ctx, e, d);
+        grid[e.id][d] = { s: b || 'W', a: !!b };
+      }
+    }
+    const ro = { cells: grid };
+    const leaveOn = (eid, d) => !!(ctx.leave[eid] && ctx.leave[eid][d]);
+    const isWd = (eid, d) => cellOf(ctx, ro, eid, d).s === 'W';
+    const dayEval = (d, offEmp) => evalDay(ctx, d, (eid) => (eid === offEmp ? false : isWd(eid, d))).shortage;
+    const baseCache = {};
+    const baseShort = (d) => (baseCache[d] === undefined ? (baseCache[d] = dayEval(d)) : baseCache[d]);
+    const runBefore = (eid, d) => { let r = 0; for (let i = ctx.days.indexOf(d) - 1; i >= 0 && isWd(eid, ctx.days[i]); i--) r++; return r; };
+    const weekendTally = {}; ctx.emps.forEach((e) => (weekendTally[e.id] = 0));
+    const podOff = {};
+    const lastDow = {};
+
+    const needsWO = (e, chunk) => {
+      if (chunk.length < 5) return false;
+      let wo = 0, rest = 0;
+      for (const d of chunk) { const c = cellOf(ctx, ro, e.id, d); if (c.s === 'WO') wo++; if (c.s !== 'W') rest++; }
+      return wo === 0 && rest < ctx.settings.restExemption;
+    };
+    const spare = (e, d) => {
+      let m = 3;
+      for (const pid of ctx.empPrim[e.id].concat(ctx.empBack[e.id])) {
+        const r = ctx.req[pid][d]; if (!r) continue;
+        let n = 0; for (const x of ctx.prim[pid].concat(ctx.back[pid])) if (x !== e.id && isWd(x, d)) n++;
+        m = Math.min(m, n - r);
+      }
+      return Math.max(-3, m);
+    };
+    const candidatesFor = (e, chunk) => {
+      const out = [];
+      for (const d of chunk) {
+        const c = grid[e.id][d];
+        if (c.s !== 'W' || c.m || leaveOn(e.id, d)) continue;
+        const delta = dayEval(d, e.id) - baseShort(d);
+        const runOk = runBefore(e.id, d) <= maxRun;
+        let score = (delta <= 0 ? 100 : -delta * 100) + (runOk ? 0 : -60);
+        score += spare(e, d) * 5;
+        if ((e.prefOff || []).includes(dow(d))) score += 30;
+        if (opts.stability && prev && prev.cells && prev.cells[e.id] && prev.cells[e.id][d] && prev.cells[e.id][d].s === 'WO' && !prev.cells[e.id][d].a) score += 25;
+        if (lastDow[e.id] === dow(d)) score += 4;
+        if (dow(d) === 0 || dow(d) === 6) score -= 3 * weekendTally[e.id];
+        score -= 2 * ((podOff[d] && podOff[d][e.podId]) || 0);
+        score += hash(e.id + d) * 0.5;
+        out.push({ d, delta, runOk, ok: delta <= 0 && runOk, score });
+      }
+      return out;
+    };
+    const assignWO = (e, d, forced) => {
+      grid[e.id][d] = { s: 'WO', a: false, f: forced || undefined };
+      delete baseCache[d];
+      if (dow(d) === 0 || dow(d) === 6) weekendTally[e.id]++;
+      (podOff[d] = podOff[d] || {})[e.podId] = ((podOff[d] || {})[e.podId] || 0) + 1;
+      lastDow[e.id] = dow(d);
+    };
+
+    for (const chunk of ctx.chunks) {
+      const needy = ctx.emps.filter((e) => needsWO(e, chunk));
+      if (opts.stability && prev && prev.cells) {
+        for (const e of needy.slice()) {
+          const old = chunk.find((d) => prev.cells[e.id] && prev.cells[e.id][d] && prev.cells[e.id][d].s === 'WO' && !prev.cells[e.id][d].a);
+          if (!old) continue;
+          const c = candidatesFor(e, chunk).find((x) => x.d === old);
+          if (c && c.ok) { assignWO(e, old); needy.splice(needy.indexOf(e), 1); }
+        }
+      }
+      while (needy.length) {
+        let pick = null;
+        for (const e of needy) {
+          const cands = candidatesFor(e, chunk);
+          const feas = cands.filter((c) => c.ok);
+          const key = cands.length === 0 ? 2000 : feas.length === 0 ? 1000 : feas.length;
+          if (!pick || key < pick.key || (key === pick.key && e.id < pick.e.id)) pick = { e, cands, feas, key };
+        }
+        needy.splice(needy.indexOf(pick.e), 1);
+        if (!pick.cands.length) continue; // nothing assignable this week (all leave / manual)
+        const pool = pick.feas.length ? pick.feas : pick.cands.slice().sort((a, b) => a.delta - b.delta || b.score - a.score);
+        const best = pick.feas.length ? pool.sort((a, b) => b.score - a.score)[0] : pool[0];
+        assignWO(pick.e, best.d, !pick.feas.length);
+      }
+    }
+
+    // enforce the consecutive-working-days limit (month tails and leave-driven runs)
+    for (const e of ctx.emps) {
+      let run = 0;
+      for (let i = 0; i < ctx.days.length; i++) {
+        run = isWd(e.id, ctx.days[i]) ? run + 1 : 0;
+        if (run > maxRun) {
+          const cands = candidatesFor(e, ctx.days.slice(Math.max(0, i - maxRun), i + 1)).filter((c) => c.runOk || true);
+          if (!cands.length) continue;
+          cands.sort((a, b) => a.delta - b.delta || b.score - a.score);
+          assignWO(e, cands[0].d, cands[0].delta > 0);
+          run = i - ctx.days.indexOf(cands[0].d);
+        }
+      }
+    }
+
+    // repair: swap automatic weekly offs to remove remaining shortages
+    const runsOk = (eid) => { let r = 0; for (const d of ctx.days) { r = isWd(eid, d) ? r + 1 : 0; if (r > maxRun) return false; } return true; };
+    for (let iter = 0; iter < 4; iter++) {
+      let changed = false;
+      for (const d of ctx.days) {
+        const ev = evalDay(ctx, d, (eid) => isWd(eid, d));
+        for (const pid in ev.res) {
+          if (ev.res[pid].have >= ev.res[pid].req) continue;
+          const chunk = ctx.chunks.find((c) => c.includes(d));
+          const pool = ctx.prim[pid].concat(ctx.back[pid]);
+          let done = false;
+          for (const eid of pool) {
+            const c = grid[eid][d];
+            if (c.s !== 'WO' || c.m || c.a || leaveOn(eid, d)) continue;
+            const e = ctx.emp[eid];
+            for (const d2 of chunk) {
+              if (d2 === d) continue;
+              const c2 = grid[eid][d2];
+              if (c2.s !== 'W' || c2.m || leaveOn(eid, d2)) continue;
+              const before = baseShort(d) + baseShort(d2);
+              grid[eid][d] = { s: 'W', a: false }; grid[eid][d2] = { s: 'WO', a: false };
+              delete baseCache[d]; delete baseCache[d2];
+              const after = baseShort(d) + baseShort(d2);
+              if (after < before && runsOk(eid)) { done = true; changed = true; break; }
+              grid[eid][d] = c; grid[eid][d2] = c2; delete baseCache[d]; delete baseCache[d2];
+            }
+            if (done) break;
+          }
+        }
+      }
+      if (!changed) break;
+    }
+
+    const status = prev ? prev.status : 'draft';
+    state.rosters[ym] = Object.assign({}, prev || {}, {
+      cells: grid, generatedAt: Date.now(), status: status === 'published' ? 'published' : 'draft',
+      approvals: status === 'published' ? (prev.approvals || {}) : {}, log: (prev && prev.log) || [],
+      stale: false,
+    });
+    state.rosters[ym].log.push({ t: Date.now(), msg: prev ? `Roster re-planned (${opts.stability ? 'stable' : 'fresh'}, manual edits ${opts.keepManual ? 'kept' : 'discarded'})` : 'Roster generated' });
+    return validate(state, ym).summary;
+  }
+
+  /* ---------- validation ---------- */
+  function validate(state, ym) {
+    const ctx = buildCtx(state, ym);
+    const ro = state.rosters[ym] || null;
+    const issues = [];
+    const add = (i) => { i.id = [i.code, i.date || '', i.processId || '', i.empId || '', i.brandId || ''].join('|'); issues.push(i); };
+    const name = (id) => (ctx.emp[id] ? ctx.emp[id].name : id);
+    const label = (pid) => `${ctx.brand[ctx.proc[pid].brandId].name} · ${ctx.proc[pid].name}`;
+    const cov = computeCoverage(ctx, ro);
+    const gapCause = {}; // empId -> date -> [brandIds]
+
+    for (const d of ctx.days) {
+      for (const pid in cov[d]) {
+        const x = cov[d][pid];
+        if (x.have >= x.req) continue;
+        const absent = x.off.filter((o) => ['WO', 'L', 'CO', 'PH'].includes(o.s));
+        const who = absent.map((o) => `${name(o.id)} (${REASON[o.s]})`).join(', ');
+        const p = ctx.proc[pid];
+        let detail;
+        if (!ctx.prim[pid].length && !ctx.back[pid].length) detail = 'Nobody is assigned to this process.';
+        else if (x.busy.length) detail = `${x.busy.map(name).join(', ')} could cover but ${x.busy.length > 1 ? 'are' : 'is'} already deployed to another brand that day.`;
+        else detail = who ? `Unavailable: ${who}.` : 'All assigned employees are working but headcount is below the requirement.';
+        add({
+          sev: 'error', cat: 'coverage', code: x.have === 0 ? 'NO_COVER' : 'LOW_COVER', date: d, processId: pid, brandId: p.brandId,
+          msg: `${label(pid)} on ${shortDate(d)}: ${x.have} of ${x.req} required.`, detail,
+          absent: absent.map((o) => o.id),
+        });
+        for (const o of absent) if (o.s !== 'PH') { ((gapCause[o.id] = gapCause[o.id] || {})[d] = gapCause[o.id][d] || new Set()).add(p.brandId); }
+      }
+    }
+    for (const eid in gapCause) for (const d in gapCause[eid]) {
+      const bs = gapCause[eid][d];
+      if (bs.size >= 2) add({ sev: 'warn', cat: 'ripple', code: 'RIPPLE', date: d, empId: eid, msg: `${name(eid)}'s absence on ${shortDate(d)} leaves gaps in ${bs.size} brands.`, detail: [...bs].map((b) => ctx.brand[b].name).join(', ') });
+    }
+
+    const mx = ctx.settings.maxConsecutive;
+    for (const e of ctx.emps) {
+      if (ro && !(ro.cells && ro.cells[e.id])) add({ sev: 'warn', cat: 'plan', code: 'NOT_PLANNED', empId: e.id, msg: `${e.name} is not in this roster yet.`, detail: 'Re-plan the roster to include newly added employees.' });
+      let run = 0;
+      for (const d of ctx.days) {
+        const c = cellOf(ctx, ro, e.id, d);
+        run = c.s === 'W' ? run + 1 : 0;
+        if (run === mx + 1) add({ sev: 'error', cat: 'rules', code: 'MAX_CONSEC', date: d, empId: e.id, msg: `${e.name} works more than ${mx} days in a row (reaches day ${mx + 1} on ${shortDate(d)}).`, detail: 'Insert a weekly off earlier in the run.' });
+        if (c.s === 'W' && (e.unavailDow || []).includes(dow(d))) add({ sev: 'error', cat: 'rules', code: 'UNAVAIL', date: d, empId: e.id, msg: `${e.name} is scheduled on ${shortDate(d)} but is marked unavailable on ${DOW[dow(d)]}s.`, detail: 'Change the cell or update availability.' });
+        else if (c.s === 'W' && c.m !== undefined && baseOff(ctx, e, d) && !(ctx.covers[d] || []).some((v) => v.empId === e.id)) add({ sev: 'warn', cat: 'rules', code: 'WORK_CLOSED', date: d, empId: e.id, msg: `${e.name} is working on ${shortDate(d)} although none of their processes operate that day.`, detail: 'Manual override. Make sure this is intended.' });
+        if (c.s === 'W' && ctx.hol.has(d)) add({ sev: 'info', cat: 'comp', code: 'PH_WORKED', date: d, empId: e.id, msg: `${e.name} works on public holiday ${shortDate(d)}.`, detail: 'A comp-off is owed.' });
+      }
+      for (const chunk of ctx.chunks) {
+        if (chunk.length < 5) continue;
+        let wo = 0, rest = 0; const woDays = [];
+        for (const d of chunk) { const c = cellOf(ctx, ro, e.id, d); if (c.s === 'WO') { wo++; woDays.push(d); } if (c.s !== 'W') rest++; }
+        if (wo === 0 && rest < ctx.settings.restExemption) add({ sev: 'error', cat: 'rules', code: 'NO_WEEKLY_OFF', date: chunk[0], empId: e.id, msg: `${e.name} has no weekly off in the week of ${shortDate(chunk[0])}.`, detail: 'Every full week needs a weekly off.' });
+        const prefs = e.prefOff || [];
+        if (prefs.length && wo > 0 && !woDays.some((d) => prefs.includes(dow(d)) || (ro && ro.cells && ro.cells[e.id] && ro.cells[e.id][d] && ro.cells[e.id][d].a))) {
+          add({ sev: 'pref', cat: 'pref', code: 'PREF_OFF', date: woDays[0], empId: e.id, msg: `${e.name}'s weekly off is ${DOW[dow(woDays[0])]} ${Number(woDays[0].slice(8))}; they prefer ${prefs.map((x) => DOW[x]).join('/')}.`, detail: 'Preference only. Coverage takes priority.' });
+        }
+      }
+      const ps = ctx.empPrim[e.id];
+      for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
+        const a = ctx.proc[ps[i]], b = ctx.proc[ps[j]];
+        if (a.brandId !== b.brandId && shiftsOverlap(a.shift, b.shift)) add({ sev: 'warn', cat: 'config', code: 'SHIFT_OVERLAP', empId: e.id, processId: ps[i], msg: `${e.name} owns ${label(a.id)} and ${label(b.id)} with overlapping shifts.`, detail: 'One person cannot work two brands at the same time. Move one process to a different shift.' });
+      }
+    }
+    for (const p of ctx.procs) {
+      if (!ctx.prim[p.id].length) { add({ sev: 'error', cat: 'config', code: 'NO_ASSIGNEE', processId: p.id, brandId: p.brandId, msg: `${label(p.id)} has no assigned owner.`, detail: 'Assign at least one primary employee in Setup.' }); continue; }
+      const c = calOf(p);
+      const maxReq = Math.max(1, ...ctx.days.map((d) => ctx.req[p.id][d]));
+      const headcount = ctx.prim[p.id].length + ctx.back[p.id].length;
+      if (!c.closedDow.length && headcount < maxReq + 1) add({ sev: 'warn', cat: 'config', code: 'HEADCOUNT', processId: p.id, brandId: p.brandId, msg: `${label(p.id)} runs 7 days a week with ${headcount} assigned (needs ${maxReq + 1}+ for weekly offs).`, detail: 'Add a backup or a second owner so weekly offs do not break coverage.' });
+    }
+
+    const rank = { error: 0, warn: 1, pref: 2, info: 3 };
+    issues.sort((a, b) => rank[a.sev] - rank[b.sev] || (a.date || '').localeCompare(b.date || '') || a.id.localeCompare(b.id));
+    const summary = { errors: 0, warns: 0, prefs: 0, infos: 0, slots: 0, covered: 0 };
+    issues.forEach((i) => { summary[{ error: 'errors', warn: 'warns', pref: 'prefs', info: 'infos' }[i.sev]]++; });
+    for (const d of ctx.days) for (const pid in cov[d]) { summary.slots++; if (cov[d][pid].have >= cov[d][pid].req) summary.covered++; }
+    summary.coveragePct = summary.slots ? Math.round((summary.covered / summary.slots) * 1000) / 10 : 100;
+    return { issues, cov, summary, ctx, gapCause };
+  }
+  const countErrors = (v) => v.issues.filter((i) => i.sev === 'error').length;
+
+  /* ---------- editing ---------- */
+  function setCell(state, ym, eid, d, s) {
+    const ro = state.rosters[ym]; if (!ro) return;
+    if (s === 'L' || s === 'CO') {
+      state.leaves = state.leaves.filter((l) => !(l.empId === eid && l.date === d));
+      state.leaves.push({ id: uid('lv'), empId: eid, date: d, type: s === 'CO' ? 'COMPOFF' : 'LEAVE', note: 'Set from roster' });
+      return;
+    }
+    state.leaves = state.leaves.filter((l) => !(l.empId === eid && l.date === d));
+    ro.cells[eid] = ro.cells[eid] || {};
+    if (s === 'AUTO') { const ctx = buildCtx(state, ym); const b = baseOff(ctx, ctx.emp[eid], d); ro.cells[eid][d] = { s: b || 'W', a: !!b }; }
+    else ro.cells[eid][d] = { s, m: true };
+  }
+  function addLeave(state, empId, from, to, type, note) {
+    rangeDates(from, to < from ? from : to).forEach((d) => {
+      state.leaves = state.leaves.filter((l) => !(l.empId === empId && l.date === d));
+      state.leaves.push({ id: uid('lv'), empId, date: d, type: type || 'LEAVE', note: note || '' });
+    });
+  }
+  function applyAction(state, ym, action) {
+    const ro = state.rosters[ym];
+    (action.cells || []).forEach((c) => { ro.cells[c.empId] = ro.cells[c.empId] || {}; ro.cells[c.empId][c.date] = { s: c.s, m: true }; });
+    state.covers = state.covers || [];
+    (action.covers || []).forEach((c) => { if (!state.covers.some((x) => x.date === c.date && x.processId === c.processId && x.empId === c.empId)) state.covers.push({ date: c.date, processId: c.processId, empId: c.empId }); });
+    if (action.log) ro.log.push({ t: Date.now(), msg: action.log, empIds: action.empIds || [] });
+  }
+
+  /* ---------- suggestions ---------- */
+  function suggest(state, ym, issue, limit) {
+    if (!issue || (issue.code !== 'NO_COVER' && issue.code !== 'LOW_COVER')) return [];
+    limit = limit || 5;
+    const ctx = buildCtx(state, ym); const ro = state.rosters[ym];
+    const pid = issue.processId, d = issue.date, p = ctx.proc[pid];
+    const chunk = ctx.chunks.find((c) => c.includes(d));
+    const isWAt = (day) => (eid) => cellOf(ctx, ro, eid, day).s === 'W';
+    const baseVal = countErrors(validate(state, ym));
+    const raw = [];
+    for (const e of ctx.emps) {
+      const c = cellOf(ctx, ro, e.id, d);
+      if (c.s === 'L' || c.s === 'CO') continue;
+      if ((e.unavailDow || []).includes(dow(d))) continue;
+      const assigned = ctx.prim[pid].includes(e.id) || ctx.back[pid].includes(e.id);
+      if (c.s === 'W' && assigned) continue;
+      let score = 0;
+      const sameBrand = ctx.empPrim[e.id].some((q) => ctx.proc[q].brandId === p.brandId);
+      if (assigned) score += 30;
+      if (ctx.back[pid].includes(e.id)) score += 10;
+      if (sameBrand) score += 20;
+      if (e.podId === (ctx.emp[ctx.prim[pid][0]] || {}).podId) score += 12;
+      const needCover = !ctx.prim[pid].includes(e.id) ? [{ date: d, processId: pid, empId: e.id }] : [];
+      if (c.s === 'W') {
+        if (!backupEligible(ctx, e.id, pid, d, isWAt(d))) continue;
+        raw.push({ empId: e.id, type: 'cover', score: score + 15 - ctx.empPrim[e.id].length * 2, cells: [], covers: needCover, text: `${e.name} is already working on ${shortDate(d)}. Add as cover for ${p.name}.` });
+        continue;
+      }
+      if (c.s === 'WO' && !c.a) {
+        let best = null;
+        for (const d2 of chunk) {
+          if (d2 === d) continue;
+          const c2 = cellOf(ctx, ro, e.id, d2);
+          if (c2.s !== 'W') continue;
+          const before = evalDay(ctx, d2, isWAt(d2)).shortage;
+          const after = evalDay(ctx, d2, (eid) => (eid === e.id ? false : cellOf(ctx, ro, eid, d2).s === 'W')).shortage;
+          if (after > before) continue;
+          const sc = -after + (((e.prefOff || []).includes(dow(d2))) ? 3 : 0);
+          if (!best || sc > best.sc) best = { d2, sc };
+        }
+        if (best) {
+          raw.push({ empId: e.id, type: 'swap', score: score + 18, cells: [{ empId: e.id, date: d, s: 'W' }, { empId: e.id, date: best.d2, s: 'WO' }], covers: needCover, text: `Move ${e.name}'s weekly off from ${shortDate(d)} to ${shortDate(best.d2)}${assigned ? '' : ' and add as cover'}.` });
+          continue;
+        }
+      }
+      if (c.s === 'WO' || (c.s === 'PH' && !c.a) || c.a) {
+        if (!backupEligible(ctx, e.id, pid, d, isWAt(d))) continue;
+        raw.push({ empId: e.id, type: 'recall', score: score - 10, cells: [{ empId: e.id, date: d, s: 'W' }], covers: needCover, text: `Call in ${e.name} on ${shortDate(d)} (${REASON[c.s] || 'off'}); comp-off owed.` });
+      }
+    }
+    raw.sort((a, b) => b.score - a.score);
+    const out = [];
+    for (const r of raw.slice(0, 14)) {
+      const s2 = clone(state);
+      applyAction(s2, ym, Object.assign({ log: '' }, r));
+      const v = validate(s2, ym);
+      const fixed = !v.issues.some((i) => i.id === issue.id);
+      if (!fixed) continue;
+      const delta = countErrors(v) - baseVal;
+      r.errorsAfter = countErrors(v); r.delta = delta;
+      r.score += (delta <= -1 ? 20 : 0) - Math.max(0, delta) * 25;
+      r.log = `${r.type === 'swap' ? 'Weekly off swap' : r.type === 'recall' ? 'Called in on off day' : 'Cover added'}: ${r.text}`;
+      r.empIds = [r.empId];
+      out.push(r);
+    }
+    out.sort((a, b) => b.score - a.score);
+    return out.slice(0, limit);
+  }
+
+  /* ---------- change impact ---------- */
+  function applyChange(state, ym, ch) {
+    if (ch.kind === 'leave') addLeave(state, ch.empId, ch.from, ch.to, ch.type, ch.note);
+    else if (ch.kind === 'process') { const p = state.processes.find((x) => x.id === ch.processId); Object.assign(p, ch.patch); }
+    else if (ch.kind === 'unavail') { const e = state.employees.find((x) => x.id === ch.empId); e.unavailDow = ch.dow; }
+  }
+  function previewChange(state, ym, ch, replan) {
+    const before = validate(state, ym);
+    const s2 = clone(state);
+    applyChange(s2, ym, ch);
+    let cellChanges = 0;
+    if (replan) {
+      const old = s2.rosters[ym] ? clone(s2.rosters[ym].cells) : {};
+      generate(s2, ym, { keepManual: true, stability: true });
+      for (const e in s2.rosters[ym].cells) for (const d in s2.rosters[ym].cells[e]) {
+        const a = old[e] && old[e][d]; if (!a || a.s !== s2.rosters[ym].cells[e][d].s) cellChanges++;
+      }
+    }
+    const after = validate(s2, ym);
+    const A = new Map(before.issues.filter((i) => i.sev === 'error' || i.sev === 'warn').map((i) => [i.id, i]));
+    const B = new Map(after.issues.filter((i) => i.sev === 'error' || i.sev === 'warn').map((i) => [i.id, i]));
+    const added = [...B.values()].filter((i) => !A.has(i.id));
+    const resolved = [...A.values()].filter((i) => !B.has(i.id));
+    return { before: before.summary, after: after.summary, added, resolved, cellChanges, state: s2 };
+  }
+
+  /* ---------- stats & export ---------- */
+  function empStats(state, ym, eid, v) {
+    v = v || validate(state, ym);
+    const out = { W: 0, WO: 0, PH: 0, L: 0, CO: 0, phWorked: 0, maxRun: 0 };
+    let run = 0;
+    for (const d of v.ctx.days) {
+      const c = cellOf(v.ctx, state.rosters[ym], eid, d);
+      out[c.s]++;
+      if (c.s === 'W') { run++; out.maxRun = Math.max(out.maxRun, run); if (v.ctx.hol.has(d)) out.phWorked++; } else run = 0;
+    }
+    return out;
+  }
+  function toCSV(state, ym) {
+    const v = validate(state, ym); const ro = state.rosters[ym];
+    const pod = {}; state.pods.forEach((p) => (pod[p.id] = p.name));
+    const head = ['Employee', 'Pod', 'Brands/Processes', ...v.ctx.days.map((d) => `${DOW[dow(d)]} ${d.slice(8)}`)];
+    const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
+    const rows = [head.map(q).join(',')];
+    for (const e of state.employees) {
+      const procs = v.ctx.empPrim[e.id].map((pid) => `${v.ctx.brand[v.ctx.proc[pid].brandId].name}/${v.ctx.proc[pid].name}`).join('; ');
+      const cells = v.ctx.days.map((d) => { const c = cellOf(v.ctx, ro, e.id, d); return c.s === 'W' && v.ctx.hol.has(d) ? 'WH' : c.s; });
+      rows.push([e.name, pod[e.podId] || '', procs, ...cells].map(q).join(','));
+    }
+    return rows.join('\n');
+  }
+
+  const Engine = {
+    DOW, SHIFTS, CALENDARS, REASON, DEFAULT_SETTINGS,
+    addDays, dow, monthDays, weekChunks, rangeDates, shortDate, uid, clone, calOf, operates, required, shiftsOverlap,
+    buildCtx, cellOf, baseOff, evalDay, computeCoverage, generate, validate, setCell, addLeave, applyAction, suggest,
+    applyChange, previewChange, empStats, toCSV, countErrors,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
+  else root.Engine = Engine;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+;
+/* Sample dataset: 36 employees, 6 pods, 20 brands (16 single-resource = 80%), 38 processes.
+ * All names are fictional. Everything here is editable in the app (Setup tab). */
+(function (root) {
+  'use strict';
+
+  const pods = [
+    { id: 'pod1', name: 'Alpha Pod', leadId: 'e01' },
+    { id: 'pod2', name: 'Bravo Pod', leadId: 'e02' },
+    { id: 'pod3', name: 'Cedar Pod', leadId: 'e03' },
+    { id: 'pod4', name: 'Delta Pod', leadId: 'e04' },
+    { id: 'pod5', name: 'Echo Pod', leadId: 'e05' },
+    { id: 'pod6', name: 'Falcon Pod', leadId: 'e06' },
+  ];
+
+  // [id, name, pod, prefOff (0=Sun), unavailDow]
+  const emp = [
+    ['e01', 'Meera Nair', 'pod1', [0], []], ['e02', 'Rohit Verma', 'pod2', [0], []], ['e03', 'Ananya Iyer', 'pod3', [0], []],
+    ['e04', 'Kabir Malhotra', 'pod4', [0], []], ['e05', 'Sneha Kulkarni', 'pod5', [0], []], ['e06', 'Vikram Joshi', 'pod6', [0], []],
+    ['a01', 'Aarav Mehta', 'pod1', [2], []], ['a02', 'Diya Sharma', 'pod1', [0], []], ['a03', 'Ishaan Gupta', 'pod1', [], []],
+    ['a04', 'Kavya Reddy', 'pod2', [1], []], ['a05', 'Rahul Singh', 'pod2', [], []], ['a06', 'Pooja Patel', 'pod2', [0], []],
+    ['a07', 'Arjun Rao', 'pod3', [3], []], ['a08', 'Neha Kapoor', 'pod3', [1], []],
+    ['a09', 'Siddharth Jain', 'pod4', [], []], ['a10', 'Tanya Bhatia', 'pod4', [0], []], ['a11', 'Manish Yadav', 'pod4', [2], []],
+    ['a12', 'Riya Das', 'pod5', [1], []], ['a13', 'Karan Chaudhary', 'pod5', [0], []], ['a14', 'Shreya Menon', 'pod5', [], []],
+    ['a15', 'Aditya Bose', 'pod6', [3], []], ['a16', 'Nandini Pillai', 'pod6', [0], []], ['a17', 'Varun Sethi', 'pod1', [], []],
+    ['a18', 'Ayesha Khan', 'pod2', [2], []], ['a19', 'Rohan Desai', 'pod3', [], []], ['a20', 'Ishita Banerjee', 'pod4', [1], []],
+    ['a21', 'Harsh Vardhan', 'pod5', [], []], ['a22', 'Priya Krishnan', 'pod6', [0], []], ['a23', 'Dev Saxena', 'pod1', [], []],
+    ['a24', 'Simran Kaur', 'pod2', [0], []], ['a25', 'Yash Agarwal', 'pod3', [4], []],
+    ['f01', 'Lakshmi Narayan', 'pod4', [], []], ['f02', 'Omkar Patil', 'pod5', [], []], ['f03', 'Fatima Sheikh', 'pod6', [], []],
+    ['f04', 'Tarun Mishra', 'pod1', [], []], ['f05', 'Bhavna Thakur', 'pod2', [], [0]],
+  ];
+  const employees = emp.map(([id, name, podId, prefOff, unavailDow]) => ({
+    id, name, podId, prefOff, unavailDow, role: id.startsWith('e') ? 'Pod Lead' : id.startsWith('f') ? 'Floater' : 'Agent',
+  }));
+
+  const brandDefs = [];
+  const processes = [];
+  const assignments = [];
+  let pn = 0, an = 0;
+  function brand(id, name) { brandDefs.push({ id, name }); }
+  function proc(brandId, name, calendar, shift, opts) {
+    const id = 'p' + String(++pn).padStart(2, '0');
+    processes.push(Object.assign({ id, brandId, name, calendar, shift, minCoverage: 1, dayMin: {}, dateMin: {} }, opts || {}));
+    return id;
+  }
+  function assign(empId, processId, role) { assignments.push({ id: 'as' + String(++an).padStart(3, '0'), empId, processId, role: role || 'primary' }); }
+
+  // ---- Multi-employee brands (4) ----
+  brand('b01', 'Aurora Skincare');
+  const aurCS = proc('b01', 'Customer Support', 'ALL365', 'GEN');
+  const aurACC = proc('b01', 'Abandoned Cart', 'NO_SUN_PH', 'GEN');
+  assign('a01', aurCS); assign('a02', aurCS); assign('a03', aurACC); assign('f04', aurCS, 'backup');
+
+  brand('b02', 'Brewline Coffee');
+  const brCS = proc('b02', 'Customer Support', 'ALL365', 'MOR');
+  const brACC = proc('b02', 'Abandoned Cart', 'DAILY_NO_PH', 'MOR');
+  const brNDR = proc('b02', 'NDR', 'NO_SUN_PH', 'MOR');
+  assign('a04', brCS); assign('a05', brACC); assign('a06', brNDR);
+  assign('a05', brCS, 'backup'); assign('a06', brCS, 'backup'); assign('a06', brACC, 'backup'); assign('f05', brCS, 'backup');
+
+  brand('b03', 'Cobalt Footwear');
+  const cobCS = proc('b03', 'Customer Support', 'DAILY_NO_PH', 'GEN', { minCoverage: 1, dayMin: { 5: 2, 6: 2 } });
+  const cobNDR = proc('b03', 'NDR', 'NO_SUN_PH', 'GEN');
+  assign('a07', cobCS); assign('a08', cobCS); assign('a08', cobNDR); assign('f05', cobCS, 'backup');
+
+  brand('b04', 'Delta Home');
+  const delCS = proc('b04', 'Customer Support', 'ALL365', 'GEN');
+  const delRET = proc('b04', 'Retention', 'NO_SUN_PH', 'GEN');
+  const delNDR = proc('b04', 'NDR', 'NO_SUN_PH', 'GEN');
+  assign('a09', delCS); assign('a10', delRET); assign('a11', delNDR); assign('a10', delCS, 'backup'); assign('f01', delCS, 'backup');
+
+  // ---- Single-resource brands (16): one dedicated owner handles every process of the brand ----
+  const singles = [
+    // id, name, owner, [[process, calendar, shift]...], backup floaters
+    ['b05', 'Ember Candles', 'a12', [['Customer Support', 'ALL365', 'GEN'], ['Abandoned Cart', 'DAILY_NO_PH', 'GEN']], ['f01']],
+    ['b06', 'Fablewear', 'a13', [['Customer Support', 'NO_SUN_PH', 'MOR'], ['Abandoned Cart', 'NO_SUN_PH', 'MOR']], []],
+    ['b07', 'Gridly Gadgets', 'a14', [['Customer Support', 'DAILY_NO_PH', 'MOR'], ['NDR', 'NO_SUN_PH', 'MOR']], ['f02']],
+    ['b08', 'Haven Linen', 'a15', [['Customer Support', 'NO_SUN_PH', 'GEN'], ['Retention', 'NO_SUN_PH', 'GEN']], []],
+    ['b09', 'Indigo Pantry', 'a16', [['Customer Support', 'ALL365', 'GEN'], ['NDR', 'NO_SUN_PH', 'GEN']], ['f03']],
+    ['b10', 'Juno Pet Care', 'a17', [['Customer Support', 'DAILY_NO_PH', 'GEN']], ['f04']],
+    ['b11', 'Kiwi Kids', 'a18', [['Customer Support', 'NO_SUN_PH', 'GEN'], ['Abandoned Cart', 'NO_SUN_PH', 'GEN']], []],
+    ['b12', 'Lumen Lighting', 'a19', [['Customer Support', 'NO_SUN_PH', 'GEN']], []],
+    ['b13', 'Mosaic Jewels', 'a20', [['Customer Support', 'ALL365', 'GEN'], ['Abandoned Cart', 'DAILY_NO_PH', 'GEN']], ['f03']],
+    ['b14', 'Nectar Wellness', 'a21', [['Customer Support', 'DAILY_NO_PH', 'GEN'], ['Retention', 'NO_SUN_PH', 'GEN']], ['f02']],
+    ['b15', 'Orbit Audio', 'a22', [['Customer Support', 'NO_SUN_PH', 'GEN'], ['NDR', 'NO_SUN_PH', 'GEN']], []],
+    ['b16', 'Petal & Pine', 'a23', [['Customer Support', 'NO_SUN_PH', 'GEN'], ['Abandoned Cart', 'NO_SUN_PH', 'GEN']], []],
+    ['b17', 'Quill Stationers', 'a24', [['Customer Support', 'NO_SUN_PH', 'GEN']], []],
+    ['b18', 'Ridge Outdoors', 'a25', [['Customer Support', 'ALL365', 'GEN']], ['f01', 'f03']],
+    // second brand for two of the owners: different shift, so one person can hold both
+    ['b19', 'Saffron Spice Co', 'a13', [['Customer Support', 'NO_SUN_PH', 'EVE']], []],
+    ['b20', 'Tulsi Teas', 'a14', [['Customer Support', 'NO_SUN_PH', 'EVE']], []],
+  ];
+  singles.forEach(([bid, bname, owner, procs, backups]) => {
+    brand(bid, bname);
+    procs.forEach(([pname, cal, shift]) => {
+      const pid = proc(bid, pname, cal, shift);
+      assign(owner, pid);
+      backups.forEach((f) => assign(f, pid, 'backup'));
+    });
+  });
+
+  const holidays = [
+    { date: '2026-12-25', name: 'Christmas Day' },
+    { date: '2027-01-01', name: "New Year's Day" },
+    { date: '2027-01-14', name: 'Makar Sankranti / Pongal' },
+    { date: '2027-01-26', name: 'Republic Day' },
+  ];
+
+  const leaves = [
+    { id: 'lv1', empId: 'a01', date: '2026-12-08', type: 'LEAVE', note: 'Personal' },
+    { id: 'lv2', empId: 'a01', date: '2026-12-09', type: 'LEAVE', note: 'Personal' },
+    { id: 'lv3', empId: 'a07', date: '2026-12-04', type: 'COMPOFF', note: 'Comp-off for Diwali shift' },
+    { id: 'lv4', empId: 'a14', date: '2026-12-18', type: 'COMPOFF', note: 'Comp-off' },
+    { id: 'lv5', empId: 'a20', date: '2026-12-21', type: 'LEAVE', note: 'Wedding' },
+    { id: 'lv6', empId: 'a20', date: '2026-12-22', type: 'LEAVE', note: 'Wedding' },
+    { id: 'lv7', empId: 'a09', date: '2026-12-14', type: 'LEAVE', note: 'Medical' },
+    { id: 'lv8', empId: 'a19', date: '2026-12-30', type: 'LEAVE', note: 'Travel' },
+  ];
+
+  function makeSample() {
+    return JSON.parse(JSON.stringify({
+      settings: { maxConsecutive: 6, restExemption: 2 },
+      pods, employees, brands: brandDefs, processes, assignments, holidays, leaves, covers: [], rosters: {},
+    }));
+  }
+  const api = { makeSample };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SampleData = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+;
+/* Roster Desk UI. Vanilla JS, no build step. State lives in `S` (see data.js), persisted to localStorage. */
+(function () {
+  'use strict';
+  const E = window.Engine;
+  const KEY = 'rosterdesk.state.v2';
+  const UIKEY = 'rosterdesk.ui.v2';
+  const DOW = E.DOW;
+  const MAXVIEW = { company: 'Company', pod: 'Pod', brand: 'Brand', process: 'Process', employee: 'Employee' };
+
+  /* ---------- state ---------- */
+  let S, V, RO, M;
+  let ui = { tab: 'overview', ym: '2026-12', view: 'company', pod: 'pod1', brand: 'b01', proc: '', emp: 'a01', setup: 'employees', sevFilter: 'all', modal: null, sugg: {}, preview: null, override: false, assignBrand: '' };
+  const memory = {};
+  const store = {
+    get(k) { try { const v = localStorage.getItem(k); if (v) return v; } catch (e) { /* storage blocked */ } return memory[k] || null; },
+    set(k, v) { memory[k] = v; try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } },
+  };
+  function load() {
+    try { const raw = store.get(KEY); if (raw) { S = JSON.parse(raw); if (S && S.employees) return; } } catch (e) { /* fall through */ }
+    S = window.SampleData.makeSample();
+    E.generate(S, ui.ym);
+  }
+  function loadUI() { try { const u = JSON.parse(store.get(UIKEY) || 'null'); if (u) Object.assign(ui, u, { modal: null, sugg: {}, preview: null }); } catch (e) { /* ignore */ } }
+  const save = () => { store.set(KEY, JSON.stringify(S)); store.set(UIKEY, JSON.stringify({ tab: ui.tab, ym: ui.ym, view: ui.view, pod: ui.pod, brand: ui.brand, proc: ui.proc, emp: ui.emp, setup: ui.setup })); };
+
+  /* ---------- helpers ---------- */
+  const $ = (s, r) => (r || document).querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const monthLabel = (ym) => new Date(ym + '-01T00:00:00Z').toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const shiftMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
+  const sd = E.shortDate;
+  const ename = (id) => (M.emp[id] ? M.emp[id].name : '?');
+  const plabel = (pid) => (M.proc[pid] ? `${M.brand[M.proc[pid].brandId].name} · ${M.proc[pid].name}` : '?');
+  const opt = (v, label, cur) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(label)}</option>`;
+  let toastT;
+  function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2600); }
+
+  function index() {
+    M = { emp: {}, proc: {}, brand: {}, pod: {} };
+    S.employees.forEach((x) => (M.emp[x.id] = x)); S.processes.forEach((x) => (M.proc[x.id] = x));
+    S.brands.forEach((x) => (M.brand[x.id] = x)); S.pods.forEach((x) => (M.pod[x.id] = x));
+  }
+  function touch() { Object.values(S.rosters).forEach((r) => (r.stale = true)); }
+  function logChange(msg, empIds) {
+    if (!RO) return;
+    RO.log.push({ t: Date.now(), msg, empIds: empIds || [] });
+    if (RO.status === 'published') {
+      const to = new Set();
+      (empIds || []).forEach((id) => { if (M.emp[id]) { to.add(M.emp[id].name); const lead = M.pod[M.emp[id].podId]; if (lead && lead.leadId && M.emp[lead.leadId]) to.add(M.emp[lead.leadId].name + ' (pod lead)'); } });
+      RO.notes = (RO.notes || []).concat({ t: Date.now(), msg: `Published roster changed: ${msg}`, to: [...to] });
+    }
+  }
+  function mutate(fn, msg, empIds, opts) {
+    fn();
+    if (!opts || !opts.keepFresh) touch();
+    index(); V = E.validate(S, ui.ym); RO = S.rosters[ui.ym];
+    if (msg) logChange(msg, empIds);
+    save(); render();
+  }
+
+  /* ---------- render root ---------- */
+  function render() {
+    index(); RO = S.rosters[ui.ym]; V = E.validate(S, ui.ym);
+    const keep = Array.from(document.querySelectorAll('.gridwrap')).map((n) => [n.scrollLeft, n.scrollTop]);
+    const y = window.scrollY;
+    $('#app').innerHTML = header() + tabs() + `<main class="stack">${page()}</main>` + modalHtml();
+    document.querySelectorAll('.gridwrap').forEach((n, i) => { if (keep[i]) { n.scrollLeft = keep[i][0]; n.scrollTop = keep[i][1]; } });
+    window.scrollTo(0, y);
+  }
+
+  function header() {
+    const st = RO ? RO.status : null;
+    const pill = !RO ? '<span class="pill">No roster</span>' : st === 'published' ? '<span class="pill ok">Published</span>' : st === 'review' ? '<span class="pill warn">In pod review</span>' : '<span class="pill acc">Draft</span>';
+    return `<header class="top"><div class="brand"><b>Roster Desk</b><small>monthly rosters, coverage and conflicts</small></div>
+      <div class="top-actions">
+        <div class="monthnav"><button class="btn ghost sm" data-act="month" data-n="-1" aria-label="Previous month">◀</button><b>${monthLabel(ui.ym)}</b><button class="btn ghost sm" data-act="month" data-n="1" aria-label="Next month">▶</button></div>
+        ${pill}
+        ${RO ? `<button class="btn" data-act="replan">Re-plan (keep stable)</button>` : `<button class="btn primary" data-act="generate">Generate roster</button>`}
+        ${RO ? `<button class="btn" data-act="csv">Export CSV</button>` : ''}
+      </div></header>`;
+  }
+  function tabs() {
+    const errs = RO ? V.summary.errors : 0;
+    const t = [['overview', 'Overview'], ['roster', 'Roster'], ['coverage', 'Coverage'], ['conflicts', 'Conflicts'], ['changes', 'Changes'], ['setup', 'Setup'], ['guide', 'How it works']];
+    return `<nav class="tabs" role="tablist">${t.map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-act="tab" data-k="${k}">${l}${k === 'conflicts' && errs ? `<span class="badge">${errs}</span>` : ''}</button>`).join('')}</nav>`;
+  }
+  function page() {
+    const needRoster = ['overview', 'roster', 'coverage', 'conflicts'].includes(ui.tab);
+    if (needRoster && !RO) return emptyState();
+    return { overview, roster, coverage, conflicts, changes, setup, guide }[ui.tab]();
+  }
+  function emptyState() {
+    return `<div class="panel empty"><h2>No roster for ${monthLabel(ui.ym)} yet</h2>
+      <p>The generator reads each process's operating calendar, minimum coverage, holidays, leaves and employee availability, then places weekly offs so coverage holds. Anything it cannot satisfy is listed as a conflict.</p>
+      <button class="btn primary" data-act="generate">Generate ${monthLabel(ui.ym)} roster</button></div>`;
+  }
+  const staleBanner = () => (RO && RO.stale ? `<div class="banner"><span>Setup or leave data changed after this roster was planned. Coverage below is already re-checked; re-plan to let the generator rearrange weekly offs.</span><button class="btn sm" data-act="replan">Re-plan (keep stable)</button></div>` : '');
+
+  /* ---------- overview ---------- */
+  function overview() {
+    const s = V.summary; const days = V.ctx.days;
+    const perDay = days.map((d) => { let n = 0, bad = 0; for (const pid in V.cov[d]) { n++; if (V.cov[d][pid].have < V.cov[d][pid].req) bad++; } return { d, n, bad }; });
+    const groups = groupCoverage(V.issues.filter((i) => i.cat === 'coverage'));
+    const approvals = RO.approvals || {};
+    const allApproved = S.pods.every((p) => approvals[p.id]);
+    const wf = RO.status === 'draft'
+      ? `<p class="muted">Draft. Review conflicts, then send the roster to pod leads for approval.</p><button class="btn primary" data-act="review">Send to pod leads</button>`
+      : RO.status === 'review'
+        ? `<div class="bar">${S.pods.map((p) => `<button class="pill ${approvals[p.id] ? 'ok' : ''}" data-act="approve" data-id="${p.id}" aria-pressed="${!!approvals[p.id]}">${approvals[p.id] ? '✓' : '○'} ${esc(p.name)}${M.emp[p.leadId] ? ' · ' + esc(M.emp[p.leadId].name.split(' ')[0]) : ''}</button>`).join('')}</div>
+           ${s.errors ? `<label class="bar"><input type="checkbox" id="override" ${ui.override ? 'checked' : ''} data-act="override"> Publish with ${s.errors} open mandatory conflicts (operations manager override)</label>` : ''}
+           <div class="bar"><button class="btn primary" data-act="publish" ${allApproved && (!s.errors || ui.override) ? '' : 'disabled'}>Publish roster</button><button class="btn" data-act="draft">Back to draft</button></div>`
+        : `<p class="muted">Published. Edits after this point notify the affected employees and pod leads.</p><button class="btn" data-act="draft">Reopen as draft</button>`;
+    const logs = (RO.log || []).slice(-6).reverse();
+    const notes = (RO.notes || []).slice(-4).reverse();
+    return `${staleBanner()}
+      <div class="kpis">
+        <div class="kpi ${s.coveragePct >= 99.9 ? 'ok' : 'warn'}"><small>Coverage slots met</small><b>${s.coveragePct}%</b><small>${s.covered} of ${s.slots} process-days</small></div>
+        <div class="kpi ${s.errors ? 'err' : 'ok'}"><small>Mandatory conflicts</small><b>${s.errors}</b><small>block publishing</small></div>
+        <div class="kpi ${s.warns ? 'warn' : ''}"><small>Warnings</small><b>${s.warns}</b><small>risks and config</small></div>
+        <div class="kpi"><small>Preference misses</small><b>${s.prefs}</b><small>soft, never block</small></div>
+        <div class="kpi"><small>Team</small><b>${S.employees.length}</b><small>${S.brands.length} brands · ${S.processes.length} processes · ${S.pods.length} pods</small></div>
+      </div>
+      <div class="cols">
+        <section class="panel"><div class="hd"><h2>Daily coverage</h2><span class="legend"><span><i style="background:var(--ok)"></i>all met</span><span><i style="background:var(--err)"></i>gaps</span></span></div>
+          <div class="strip" role="img" aria-label="Share of process coverage met per day">${perDay.map((x) => `<div class="${x.bad ? 'bad' : ''}" style="height:${x.n ? Math.max(8, ((x.n - x.bad) / x.n) * 100) : 8}%" title="${sd(x.d)}: ${x.n - x.bad}/${x.n} processes covered"></div>`).join('')}</div>
+          <div class="strip-lab">${days.map((d) => `<span>${Number(d.slice(8)) % 5 === 1 || Number(d.slice(8)) === days.length ? Number(d.slice(8)) : ''}</span>`).join('')}</div>
+        </section>
+        <section class="panel"><div class="hd"><h2>Approval</h2></div><div class="stack">${wf}</div></section>
+      </div>
+      <div class="cols">
+        <section class="panel"><div class="hd"><h2>Needs attention</h2><button class="btn sm" data-act="tab" data-k="conflicts">Open conflicts</button></div>
+          <div class="stack">${groups.length ? groups.slice(0, 6).map((g) => `<div class="issue error"><div class="row"><b>${esc(plabel(g.pid))}</b><span class="pill err">${g.items.length} day${g.items.length > 1 ? 's' : ''} short</span></div><small>${g.items.slice(0, 4).map((i) => sd(i.date)).join(', ')}${g.items.length > 4 ? '…' : ''}. ${esc(g.items[0].detail)}</small></div>`).join('') : '<div class="banner ok">No coverage gaps. Every operating process is staffed on every required day.</div>'}
+          ${V.issues.filter((i) => i.sev === 'error' && i.cat !== 'coverage').slice(0, 3).map((i) => `<div class="issue error"><b>${esc(i.msg)}</b><small>${esc(i.detail || '')}</small></div>`).join('')}</div></section>
+        <section class="panel"><div class="hd"><h2>Activity${RO.status === 'published' ? ' and notifications' : ''}</h2></div>
+          <ul class="log" style="margin:0;padding-left:18px">${notes.map((n) => `<li><b>${esc(n.msg)}</b><br><small>Notified: ${esc(n.to.join(', ') || 'nobody')}</small></li>`).join('')}${logs.map((l) => `<li>${esc(l.msg)}<br><small>${new Date(l.t).toLocaleString()}</small></li>`).join('')}</ul></section>
+      </div>`;
+  }
+
+  /* ---------- grids ---------- */
+  function dayHeads() {
+    return V.ctx.days.map((d) => { const w = E.dow(d); const h = V.ctx.hol.has(d); return `<th class="dh ${w === 0 || w === 6 ? 'we' : ''} ${h ? 'ph' : ''}" title="${sd(d)}${h ? ' · ' + esc((S.holidays.find((x) => x.date === d) || {}).name) : ''}">${Number(d.slice(8))}<small>${DOW[w].slice(0, 2)}</small></th>`; }).join('');
+  }
+  function empSub(e, mode) {
+    if (mode && mode.role) return mode.role(e);
+    const bs = [...new Set(V.ctx.empPrim[e.id].map((p) => M.brand[M.proc[p].brandId].name))];
+    const b = bs.length ? bs.slice(0, 2).join(', ') + (bs.length > 2 ? '…' : '') : V.ctx.empBack[e.id].length ? 'Floater / backup' : e.role;
+    return `${(M.pod[e.podId] || {}).name || ''} · ${b}`;
+  }
+  function grid(groups, o) {
+    o = o || {};
+    const days = V.ctx.days;
+    const rows = groups.map((g) => (g.label ? `<tr class="grp"><td colspan="${days.length + 1}">${esc(g.label)}</td></tr>` : '') + g.ids.map((id) => {
+      const e = M.emp[id];
+      const cells = days.map((d) => {
+        const c = E.cellOf(V.ctx, RO, id, d);
+        const gap = V.gapCause[id] && V.gapCause[id][d];
+        const wh = c.s === 'W' && V.ctx.hol.has(d);
+        return `<td class="cell c-${c.s}${wh ? ' wh' : ''}${c.m ? ' man' : ''}${gap ? ' gap' : ''}" data-act="cell" data-e="${id}" data-d="${d}" title="${esc(e.name)} · ${sd(d)}: ${E.REASON[c.s] || 'working'}${wh ? ' (public holiday, comp-off due)' : ''}${c.m ? ' · manual' : ''}${gap ? ' · absence leaves a coverage gap' : ''}">${c.s === 'W' ? 'W' : c.s}</td>`;
+      }).join('');
+      return `<tr><th class="sl emp"><b>${esc(e.name)}</b><small>${esc(empSub(e, o))}</small></th>${cells}</tr>`;
+    }).join('')).join('');
+    const ids = groups.flatMap((g) => g.ids);
+    const foot = `<tfoot><tr><th class="sl">Working</th>${days.map((d) => `<td>${ids.filter((id) => E.cellOf(V.ctx, RO, id, d).s === 'W').length}</td>`).join('')}</tr>
+      ${o.procs ? `<tr><th class="sl">Gaps</th>${days.map((d) => { const n = o.procs.filter((p) => V.cov[d][p] && V.cov[d][p].have < V.cov[d][p].req).length; return `<td style="${n ? 'color:var(--err);font-weight:700' : ''}">${n || '·'}</td>`; }).join('')}</tr>` : ''}</tfoot>`;
+    return `<div class="gridwrap"><table class="g"><thead><tr><th class="sl">Employee</th>${dayHeads()}</tr></thead><tbody>${rows}</tbody>${foot}</table></div>${legend()}`;
+  }
+  function legend() {
+    return `<div class="legend"><span><i style="background:var(--c-w)"></i>W working</span><span><i style="background:var(--c-wo)"></i>WO weekly off</span><span><i style="background:var(--c-ph)"></i>PH holiday off</span><span><i style="background:var(--c-l)"></i>L leave</span><span><i style="background:var(--c-co)"></i>CO comp-off</span><span><i style="box-shadow:inset 0 0 0 2px var(--warn)"></i>works a holiday</span><span><i style="background:var(--err)"></i>absence causes a gap</span><span><i style="background:var(--accent)"></i>manual edit</span><span>Click any cell to edit and see the impact first.</span></div>`;
+  }
+  function covMatrix(pids, o) {
+    o = o || {};
+    const days = V.ctx.days;
+    const rows = pids.map((pid) => {
+      const p = M.proc[pid];
+      const cells = days.map((d) => { const x = V.cov[d][pid]; if (!x) return `<td class="mx closed" title="${esc(plabel(pid))} closed on ${sd(d)}">–</td>`; const short = x.have < x.req; return `<td class="mx ${short ? 'short' : 'ok'}" ${short ? `data-act="fix" data-p="${pid}" data-d="${d}"` : ''} title="${esc(plabel(pid))} · ${sd(d)}: ${x.have} of ${x.req}${x.deployed.length ? ' (backup deployed: ' + x.deployed.map(ename).join(', ') + ')' : ''}${short ? ' · click to resolve' : ''}">${x.have}/${x.req}</td>`; }).join('');
+      return `<tr><th class="sl emp"><b>${esc(o.short ? p.name : plabel(pid))}</b><small>${esc(E.CALENDARS[p.calendar] ? E.CALENDARS[p.calendar].label : 'Custom')} · ${esc((E.SHIFTS[p.shift] || E.SHIFTS.GEN).label)}</small></th>${cells}</tr>`;
+    }).join('');
+    return `<div class="gridwrap"><table class="g"><thead><tr><th class="sl">Process · have/required</th>${dayHeads()}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+
+  /* ---------- roster views ---------- */
+  function roster() {
+    const v = ui.view;
+    const procs = S.processes;
+    let sel = '', body = '';
+    if (v === 'company') {
+      const groups = S.pods.map((p) => ({ label: `${p.name} · lead ${ename(p.leadId)}`, ids: [p.leadId, ...S.employees.filter((e) => e.podId === p.id && e.id !== p.leadId).map((e) => e.id)].filter((x) => M.emp[x]) }));
+      const orphan = S.employees.filter((e) => !M.pod[e.podId]).map((e) => e.id); if (orphan.length) groups.push({ label: 'No pod', ids: orphan });
+      body = grid(groups, { procs: procs.map((p) => p.id) });
+    } else if (v === 'pod') {
+      const pod = M.pod[ui.pod] || S.pods[0];
+      sel = `<select data-bind="pod" aria-label="Pod">${S.pods.map((p) => opt(p.id, p.name, pod && pod.id)).join('')}</select>`;
+      const ids = S.employees.filter((e) => e.podId === pod.id).sort((a, b) => (b.id === pod.leadId) - (a.id === pod.leadId)).map((e) => e.id);
+      const pids = [...new Set(ids.flatMap((id) => V.ctx.empPrim[id]))];
+      body = `<p class="muted" style="margin:0">Lead: <b>${esc(ename(pod.leadId))}</b>. ${ids.length} employees, ${pids.length} processes owned.</p>${grid([{ ids }], { procs: pids })}<h3>Coverage of processes owned by this pod</h3>${covMatrix(pids)}`;
+    } else if (v === 'brand') {
+      const b = M.brand[ui.brand] || S.brands[0];
+      sel = `<select data-bind="brand" aria-label="Brand">${S.brands.map((x) => opt(x.id, x.name, b.id)).join('')}</select>`;
+      const pids = S.processes.filter((p) => p.brandId === b.id).map((p) => p.id);
+      const ids = [...new Set(pids.flatMap((p) => V.ctx.prim[p].concat(V.ctx.back[p])))];
+      const staffing = ids.length === 1 ? 'single-resource brand' : `${ids.length} employees`;
+      body = `<p class="muted" style="margin:0"><b>${esc(b.name)}</b>: ${staffing}, ${pids.length} process${pids.length > 1 ? 'es' : ''}.</p>${covMatrix(pids, { short: true })}<h3>Assigned employees</h3>${grid([{ ids }], { procs: pids, role: (e) => pids.filter((p) => V.ctx.prim[p].includes(e.id) || V.ctx.back[p].includes(e.id)).map((p) => (V.ctx.prim[p].includes(e.id) ? 'owns ' : 'backup ') + M.proc[p].name).join(', ') })}`;
+    } else if (v === 'process') {
+      if (!M.proc[ui.proc]) ui.proc = S.processes[0].id;
+      sel = `<select data-bind="proc" aria-label="Process">${S.processes.map((p) => opt(p.id, plabel(p.id), ui.proc)).join('')}</select>`;
+      const p = M.proc[ui.proc];
+      const ids = V.ctx.prim[p.id].concat(V.ctx.back[p.id]);
+      body = `<p class="muted" style="margin:0">${esc(plabel(p.id))}: ${esc((E.CALENDARS[p.calendar] || {}).label || 'Custom')}, minimum ${p.minCoverage}${Object.keys(p.dayMin || {}).length ? ' (' + Object.entries(p.dayMin).map(([k, n]) => DOW[k] + '=' + n).join(', ') + ')' : ''}. ${V.ctx.prim[p.id].length} owner${V.ctx.prim[p.id].length === 1 ? '' : 's'}, ${V.ctx.back[p.id].length} backup${V.ctx.back[p.id].length === 1 ? '' : 's'}.</p>${covMatrix([p.id], { short: true })}${grid([{ ids }], { procs: [p.id], role: (e) => (V.ctx.prim[p.id].includes(e.id) ? 'Owner' : 'Backup') + ' · ' + ((M.pod[e.podId] || {}).name || '') })}`;
+    } else {
+      if (!M.emp[ui.emp]) ui.emp = S.employees[0].id;
+      sel = `<select data-bind="emp" aria-label="Employee">${S.employees.map((e) => opt(e.id, e.name, ui.emp)).join('')}</select>`;
+      body = employeeView(ui.emp);
+    }
+    return `${staleBanner()}<section class="panel"><div class="hd"><h2>Roster · ${monthLabel(ui.ym)}</h2>
+      <div class="bar"><div class="seg" role="group" aria-label="View">${Object.entries(MAXVIEW).map(([k, l]) => `<button data-act="view" data-k="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>${sel}</div></div>
+      <div class="stack">${body}</div></section>`;
+  }
+  function employeeView(id) {
+    const e = M.emp[id]; const st = E.empStats(S, ui.ym, id, V);
+    const days = V.ctx.days; const first = (E.dow(days[0]) + 6) % 7;
+    const mine = V.issues.filter((i) => i.empId === id && i.sev !== 'info');
+    const cals = [];
+    for (let i = 0; i < first; i++) cals.push('<div class="day blank"></div>');
+    days.forEach((d) => {
+      const c = E.cellOf(V.ctx, RO, id, d); const wh = c.s === 'W' && V.ctx.hol.has(d);
+      const cover = Object.keys(V.cov[d]).filter((p) => V.cov[d][p].deployed.includes(id)).map((p) => M.proc[p].name);
+      cals.push(`<div class="day cell c-${c.s}${wh ? ' wh' : ''}${c.m ? ' man' : ''}" style="width:auto;height:auto;font-family:var(--sans)" data-act="cell" data-e="${id}" data-d="${d}"><b>${Number(d.slice(8))} ${DOW[E.dow(d)]}</b><span>${{ W: 'Working', WO: 'Weekly off', PH: 'Holiday off', L: 'Leave', CO: 'Comp-off' }[c.s]}${wh ? ' (holiday)' : ''}</span>${cover.length ? `<small>covers ${esc(cover.join(', '))}</small>` : ''}</div>`);
+    });
+    const assigned = [...V.ctx.empPrim[id].map((p) => `${plabel(p)} (owner)`), ...V.ctx.empBack[id].map((p) => `${plabel(p)} (backup)`)];
+    return `<div class="statrow"><div class="stat"><small>Pod</small><b style="font-size:14px;font-family:var(--sans)">${esc((M.pod[e.podId] || {}).name || '-')}</b></div>
+      <div class="stat"><small>Working</small><b>${st.W}</b></div><div class="stat"><small>Weekly offs</small><b>${st.WO}</b></div><div class="stat"><small>Holidays off</small><b>${st.PH}</b></div><div class="stat"><small>Leave</small><b>${st.L}</b></div><div class="stat"><small>Comp-off</small><b>${st.CO}</b></div><div class="stat"><small>Comp-offs earned</small><b>${st.phWorked}</b></div><div class="stat"><small>Longest run</small><b>${st.maxRun}</b></div></div>
+      <div><b>Assignments</b><br><small>${assigned.length ? assigned.map(esc).join(' · ') : 'None (floater with no assignments)'}</small><br><small>Prefers off: ${(e.prefOff || []).map((x) => DOW[x]).join(', ') || 'no preference'} · Unavailable: ${(e.unavailDow || []).map((x) => DOW[x]).join(', ') || 'none'}</small></div>
+      <div class="cal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<div class="dn">${d}</div>`).join('')}${cals.join('')}</div>
+      ${mine.length ? `<div class="stack">${mine.map(issueHtml).join('')}</div>` : '<div class="banner ok">No open issues for this employee.</div>'}`;
+  }
+
+  /* ---------- coverage ---------- */
+  function coverage() {
+    const only = ui.onlyProblems;
+    const brands = S.brands.filter((b) => !ui.covBrand || b.id === ui.covBrand);
+    const rows = brands.map((b) => {
+      const pids = S.processes.filter((p) => p.brandId === b.id).map((p) => p.id).filter((p) => !only || V.ctx.days.some((d) => V.cov[d][p] && V.cov[d][p].have < V.cov[d][p].req));
+      return pids.length ? `<h3>${esc(b.name)} <small>· ${V.ctx.empPrim && new Set(pids.flatMap((p) => V.ctx.prim[p])).size} owner${new Set(pids.flatMap((p) => V.ctx.prim[p])).size === 1 ? '' : 's'}</small></h3>${covMatrix(pids, { short: true })}` : '';
+    }).join('');
+    return `${staleBanner()}<section class="panel"><div class="hd"><h2>Coverage · ${monthLabel(ui.ym)}</h2>
+      <div class="bar"><select data-bind="covBrand" aria-label="Brand filter"><option value="">All brands</option>${S.brands.map((b) => opt(b.id, b.name, ui.covBrand)).join('')}</select>
+      <label class="bar"><input type="checkbox" data-act="onlyProblems" ${only ? 'checked' : ''}> Only processes with gaps</label></div></div>
+      <p class="muted" style="margin:0 0 8px">Each cell shows employees available against the requirement. Grey means the process is closed that day. Red cells open the resolver.</p>
+      <div class="stack">${rows || '<div class="banner ok">No processes with gaps in this month.</div>'}</div></section>`;
+  }
+
+  /* ---------- conflicts ---------- */
+  function groupCoverage(list) { const m = {}; list.forEach((i) => (m[i.processId] = m[i.processId] || { pid: i.processId, items: [] }).items.push(i)); return Object.values(m).sort((a, b) => b.items.length - a.items.length); }
+  function issueHtml(i) {
+    const sg = ui.sugg[i.id];
+    const can = i.cat === 'coverage';
+    return `<div class="issue ${i.sev}"><div class="row"><span>${esc(i.msg)}</span>${can ? `<button class="btn sm" data-act="suggest" data-id="${esc(i.id)}">Find a fix</button>` : ''}</div>${i.detail ? `<small>${esc(i.detail)}</small>` : ''}${sg ? suggHtml(i, sg) : ''}</div>`;
+  }
+  function suggHtml(i, sg) {
+    if (!sg.length) return `<div class="sugg"><small>No single change resolves this without creating other conflicts. Options: add a backup in Setup › Assignments, lower the requirement for the day, or approve fewer leaves.</small></div>`;
+    return `<div class="sugg">${sg.map((s, k) => `<div class="sg"><div class="t">${esc(s.text)}<br><small>${s.type === 'cover' ? 'No weekly off disturbed' : s.type === 'swap' ? 'Weekly off preserved, moved within the week' : 'Weekly off sacrificed, comp-off owed'} · mandatory conflicts after: ${s.errorsAfter}</small></div><button class="btn sm primary" data-act="applySugg" data-id="${esc(i.id)}" data-k="${k}">Apply</button></div>`).join('')}</div>`;
+  }
+  function conflicts() {
+    const f = ui.sevFilter; const c = { error: 0, warn: 0, pref: 0, info: 0 };
+    V.issues.forEach((i) => c[i.sev]++);
+    const list = V.issues.filter((i) => f === 'all' ? i.sev !== 'info' : i.sev === f);
+    const cov = groupCoverage(list.filter((i) => i.cat === 'coverage'));
+    const rest = list.filter((i) => i.cat !== 'coverage');
+    const chip = (k, l, n) => `<button class="pill ${k === 'error' ? 'err' : k === 'warn' ? 'warn' : k === 'pref' ? 'pref' : ''}" data-act="sev" data-k="${k}" aria-pressed="${f === k}" style="${f === k ? 'outline:2px solid var(--accent)' : 'cursor:pointer'}">${l} ${n}</button>`;
+    return `${staleBanner()}<section class="panel"><div class="hd"><h2>Conflicts and validation</h2>
+      <div class="bar">${chip('all', 'Mandatory + warnings', c.error + c.warn + c.pref)}${chip('error', 'Mandatory', c.error)}${chip('warn', 'Warnings', c.warn)}${chip('pref', 'Preferences', c.pref)}${chip('info', 'Info', c.info)}</div></div>
+      <p class="muted" style="margin:0 0 10px"><b>Mandatory</b> rules (client coverage, weekly off, max consecutive days, availability) always outrank <b>preferences</b> such as a preferred weekly-off day. Preferences never block publishing.</p>
+      <div class="stack">${cov.map((g) => `<details class="grp" ${cov.length <= 3 ? 'open' : ''}><summary><span>${esc(plabel(g.pid))}</span><span class="pill err">${g.items.length} day${g.items.length > 1 ? 's' : ''}</span></summary><div class="stack"><div class="bar"><button class="btn sm primary" data-act="autoFix" data-p="${g.pid}">Apply best fix to all ${g.items.length} day${g.items.length > 1 ? 's' : ''}</button><small>Picks the top-ranked cover or weekly-off swap for each day and re-checks after every step.</small></div>${g.items.map(issueHtml).join('')}</div></details>`).join('')}
+      ${rest.map(issueHtml).join('')}
+      ${!cov.length && !rest.length ? '<div class="banner ok">Nothing to show for this filter.</div>' : ''}</div></section>`;
+  }
+
+  /* ---------- changes ---------- */
+  function changeFromForm() {
+    const g = (id) => { const n = $('#' + id); return n ? n.value : ''; };
+    const kind = ui.chKind || 'leave';
+    if (kind === 'leave' || kind === 'compoff') return { kind: 'leave', empId: g('ch-emp'), from: g('ch-from'), to: g('ch-to') || g('ch-from'), type: kind === 'compoff' ? 'COMPOFF' : 'LEAVE', note: 'Change request' };
+    if (kind === 'datemin') { const dm = Object.assign({}, M.proc[g('ch-proc')].dateMin || {}); dm[g('ch-from')] = Number(g('ch-min')); return { kind: 'process', processId: g('ch-proc'), patch: { dateMin: dm } }; }
+    return { kind: 'process', processId: g('ch-proc'), patch: { calendar: g('ch-cal') } };
+  }
+  function changes() {
+    const kind = ui.chKind || 'leave';
+    const d0 = V.ctx.days[6] || V.ctx.days[0];
+    const p = ui.preview;
+    const pvHtml = p ? previewHtml(p) : '<p class="muted">Pick a change and press Preview. Nothing is saved until you apply it.</p>';
+    return `${staleBanner()}<section class="panel"><div class="hd"><h2>Change request</h2>
+      <div class="bar"><span class="muted">Try:</span>
+        <button class="btn sm" data-act="scenario" data-k="solo">Single-resource brand owner out</button>
+        <button class="btn sm" data-act="scenario" data-k="oneofthree">One of three out</button>
+        <button class="btn sm" data-act="scenario" data-k="sale">Brand adds a coverage day</button></div></div>
+      <div class="formrow">
+        <label class="f">Change<select id="ch-kind" data-bind="chKind"><option value="leave" ${kind === 'leave' ? 'selected' : ''}>Employee leave</option><option value="compoff" ${kind === 'compoff' ? 'selected' : ''}>Approved comp-off</option><option value="datemin" ${kind === 'datemin' ? 'selected' : ''}>Minimum staffing on a date</option><option value="calendar" ${kind === 'calendar' ? 'selected' : ''}>Change operating calendar</option></select></label>
+        ${kind === 'leave' || kind === 'compoff' ? `<label class="f">Employee<select id="ch-emp">${S.employees.map((e) => opt(e.id, e.name, ui.chEmp)).join('')}</select></label>
+          <label class="f">From<input type="date" id="ch-from" value="${ui.chFrom || d0}"></label><label class="f">To<input type="date" id="ch-to" value="${ui.chTo || ui.chFrom || d0}"></label>` : `<label class="f">Process<select id="ch-proc">${S.processes.map((x) => opt(x.id, plabel(x.id), ui.chProc)).join('')}</select></label>
+          ${kind === 'datemin' ? `<label class="f">Date<input type="date" id="ch-from" value="${ui.chFrom || d0}"></label><label class="f">Required staff<input type="number" id="ch-min" min="0" max="9" value="${ui.chMin || 2}" style="width:70px"></label>` : `<label class="f">New calendar<select id="ch-cal">${Object.entries(E.CALENDARS).map(([k, c]) => opt(k, c.label, ui.chCal)).join('')}</select></label>`}`}
+        <button class="btn primary" data-act="preview">Preview impact</button></div></section>
+      <section class="panel"><div class="hd"><h2>Impact</h2></div>${pvHtml}</section>`;
+  }
+  function previewHtml(p) {
+    const col = (title, s, extra, list, btn) => `<div class="panel" style="background:var(--panel2)"><h3>${title}</h3><div class="statrow" style="margin:8px 0"><div class="stat"><small>Mandatory conflicts</small><b>${s.errors}</b></div><div class="stat"><small>Coverage met</small><b>${s.coveragePct}%</b></div>${extra || ''}</div>
+      ${list}${btn}</div>`;
+    const lst = (arr, cls) => (arr.length ? `<div class="stack" style="max-height:220px;overflow:auto">${arr.slice(0, 40).map((i) => `<div class="issue ${cls}"><small>${esc(i.msg)}</small></div>`).join('')}${arr.length > 40 ? `<small>+${arr.length - 40} more</small>` : ''}</div>` : `<p class="muted">None.</p>`);
+    return `<div class="cols">
+      ${col('Current roster', p.before, '', '<p class="muted">Before the change.</p>', '')}
+      ${col('Apply, keep roster as is', p.flag.after, '', `<small class="tag-err">New conflicts: ${p.flag.added.length}</small>${lst(p.flag.added, 'error')}`, `<button class="btn" data-act="applyChange" data-mode="flag">Apply and flag gaps</button>`)}
+      ${col('Apply and re-plan (stable)', p.replan.after, `<div class="stat"><small>Cells changed</small><b>${p.replan.cellChanges}</b></div>`, `<small class="${p.replan.added.length ? 'tag-err' : 'tag-ok'}">New conflicts: ${p.replan.added.length} · resolved: ${p.replan.resolved.length}</small>${lst(p.replan.added, 'error')}`, `<button class="btn primary" data-act="applyChange" data-mode="replan">Apply and re-plan</button>`)}
+    </div><p class="muted" style="margin:8px 0 0">Re-planning keeps every employee's existing weekly off where coverage still holds and only moves what the change forces, so a single leave does not rebuild the month.</p>`;
+  }
+
+  /* ---------- setup ---------- */
+  const dayBtns = (coll, id, field, arr) => `<span class="days">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" data-act="toggleDay" data-coll="${coll}" data-id="${id}" data-field="${field}" data-day="${d}" aria-pressed="${(arr || []).includes(d)}" title="${DOW[d]}">${DOW[d].slice(0, 2)}</button>`).join('')}</span>`;
+  function setup() {
+    const sub = ui.setup;
+    const tabsH = [['employees', 'Employees'], ['pods', 'Pods'], ['brands', 'Brands & processes'], ['assign', 'Assignments'], ['holidays', 'Holidays'], ['leaves', 'Leaves & covers'], ['data', 'Data']];
+    const bar = `<div class="seg" role="group" aria-label="Setup section">${tabsH.map(([k, l]) => `<button data-act="setupTab" data-k="${k}" aria-pressed="${sub === k}">${l}</button>`).join('')}</div>`;
+    const body = { employees: setupEmployees, pods: setupPods, brands: setupBrands, assign: setupAssign, holidays: setupHolidays, leaves: setupLeaves, data: setupData }[sub]();
+    return `${staleBanner()}<section class="panel"><div class="hd"><h2>Setup</h2>${bar}</div>${body}</section>`;
+  }
+  const podOpts = (cur) => S.pods.map((p) => opt(p.id, p.name, cur)).join('');
+  function setupEmployees() {
+    return `<p class="muted" style="margin-top:0">${S.employees.length} employees. Preferred off days are soft; unavailable days are hard (the employee never works them).</p><div class="tbl-wrap"><table class="t"><thead><tr><th>Name</th><th>Pod</th><th>Role</th><th>Prefers off</th><th>Unavailable</th><th></th></tr></thead><tbody>
+      ${S.employees.map((e) => `<tr><td><input type="text" data-field="name" data-coll="employees" data-id="${e.id}" value="${esc(e.name)}"></td>
+      <td><select data-field="podId" data-coll="employees" data-id="${e.id}">${podOpts(e.podId)}</select></td>
+      <td><select data-field="role" data-coll="employees" data-id="${e.id}">${['Agent', 'Floater', 'Pod Lead'].map((r) => opt(r, r, e.role)).join('')}</select></td>
+      <td>${dayBtns('employees', e.id, 'prefOff', e.prefOff)}</td><td>${dayBtns('employees', e.id, 'unavailDow', e.unavailDow)}</td>
+      <td><button class="btn sm danger" data-act="del" data-coll="employees" data-id="${e.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="formrow" style="margin-top:12px"><label class="f">New employee<input type="text" id="new-emp" placeholder="Full name"></label><label class="f">Pod<select id="new-emp-pod">${podOpts('')}</select></label><button class="btn primary" data-act="addEmp">Add employee</button></div>`;
+  }
+  function setupPods() {
+    return `<div class="tbl-wrap"><table class="t"><thead><tr><th>Pod</th><th>Pod lead</th><th>Members</th><th></th></tr></thead><tbody>${S.pods.map((p) => `<tr><td><input type="text" data-field="name" data-coll="pods" data-id="${p.id}" value="${esc(p.name)}"></td>
+      <td><select data-field="leadId" data-coll="pods" data-id="${p.id}">${S.employees.map((e) => opt(e.id, e.name, p.leadId)).join('')}</select></td><td>${S.employees.filter((e) => e.podId === p.id).length}</td><td><button class="btn sm danger" data-act="del" data-coll="pods" data-id="${p.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="formrow" style="margin-top:12px"><label class="f">New pod<input type="text" id="new-pod" placeholder="Pod name"></label><label class="f">Lead<select id="new-pod-lead">${S.employees.map((e) => opt(e.id, e.name, '')).join('')}</select></label><button class="btn primary" data-act="addPod">Add pod</button></div>`;
+  }
+  const dmText = (o) => Object.entries(o || {}).map(([k, v]) => `${DOW[k]}=${v}`).join(', ');
+  const dtText = (o) => Object.entries(o || {}).map(([k, v]) => `${k}=${v}`).join(', ');
+  function setupBrands() {
+    return `<p class="muted" style="margin-top:0">A brand owns processes. Each process has its own operating calendar, shift and minimum staffing. "Day minimums" raise the requirement on a weekday (Fri=2, Sat=2). "Date minimums" set it for one date (2026-12-24=3).</p>
+      ${S.brands.map((b) => `<div class="brandblock"><div class="hd"><input type="text" data-field="name" data-coll="brands" data-id="${b.id}" value="${esc(b.name)}" aria-label="Brand name"><button class="btn sm" data-act="addProc" data-id="${b.id}">+ Process</button><button class="btn sm danger" data-act="del" data-coll="brands" data-id="${b.id}">Remove brand</button></div>
+        <div class="tbl-wrap"><table class="t"><thead><tr><th>Process</th><th>Operating calendar</th><th>Shift</th><th>Min</th><th>Day minimums</th><th>Date minimums</th><th></th></tr></thead><tbody>${S.processes.filter((p) => p.brandId === b.id).map((p) => `<tr>
+          <td><input type="text" data-field="name" data-coll="processes" data-id="${p.id}" value="${esc(p.name)}"></td>
+          <td><select data-field="calendar" data-coll="processes" data-id="${p.id}">${Object.entries(E.CALENDARS).map(([k, c]) => opt(k, c.label, p.calendar)).join('')}</select></td>
+          <td><select data-field="shift" data-coll="processes" data-id="${p.id}">${Object.entries(E.SHIFTS).map(([k, c]) => opt(k, c.label, p.shift)).join('')}</select></td>
+          <td><input type="number" min="0" max="9" data-field="minCoverage" data-type="num" data-coll="processes" data-id="${p.id}" value="${p.minCoverage}"></td>
+          <td><input type="text" data-field="dayMin" data-type="daymin" data-coll="processes" data-id="${p.id}" value="${esc(dmText(p.dayMin))}" placeholder="Fri=2, Sat=2" style="min-width:110px"></td>
+          <td><input type="text" data-field="dateMin" data-type="datemin" data-coll="processes" data-id="${p.id}" value="${esc(dtText(p.dateMin))}" placeholder="2026-12-24=3" style="min-width:140px"></td>
+          <td><button class="btn sm danger" data-act="del" data-coll="processes" data-id="${p.id}">Remove</button></td></tr>`).join('')}</tbody></table></div></div>`).join('')}
+      <div class="formrow"><label class="f">New brand<input type="text" id="new-brand" placeholder="Brand name"></label><button class="btn primary" data-act="addBrand">Add brand</button></div>`;
+  }
+  function setupAssign() {
+    const fb = ui.assignBrand;
+    const list = S.assignments.filter((a) => M.proc[a.processId] && M.emp[a.empId] && (!fb || M.proc[a.processId].brandId === fb));
+    list.sort((a, b) => plabel(a.processId).localeCompare(plabel(b.processId)) || (a.role < b.role ? -1 : 1));
+    return `<p class="muted" style="margin-top:0">Owners (primary) work the process every day it operates. Backups are deployed only when owners are off; a backup serves one brand per day. One employee can hold several assignments.</p>
+      <div class="bar" style="margin-bottom:8px"><select data-bind="assignBrand"><option value="">All brands</option>${S.brands.map((b) => opt(b.id, b.name, fb)).join('')}</select><span class="muted">${list.length} assignments</span></div>
+      <div class="tbl-wrap"><table class="t"><thead><tr><th>Brand · process</th><th>Employee</th><th>Role</th><th></th></tr></thead><tbody>${list.map((a) => `<tr><td>${esc(plabel(a.processId))}</td>
+      <td><select data-field="empId" data-coll="assignments" data-id="${a.id}">${S.employees.map((e) => opt(e.id, e.name, a.empId)).join('')}</select></td>
+      <td><select data-field="role" data-coll="assignments" data-id="${a.id}">${opt('primary', 'Owner (primary)', a.role)}${opt('backup', 'Backup', a.role)}</select></td>
+      <td><button class="btn sm danger" data-act="del" data-coll="assignments" data-id="${a.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="formrow" style="margin-top:12px"><label class="f">Process<select id="new-as-proc">${S.processes.filter((p) => !fb || p.brandId === fb).map((p) => opt(p.id, plabel(p.id), '')).join('')}</select></label>
+      <label class="f">Employee<select id="new-as-emp">${S.employees.map((e) => opt(e.id, e.name, '')).join('')}</select></label><label class="f">Role<select id="new-as-role"><option value="primary">Owner (primary)</option><option value="backup">Backup</option></select></label><button class="btn primary" data-act="addAssign">Add assignment</button></div>`;
+  }
+  function setupHolidays() {
+    return `<div class="tbl-wrap"><table class="t"><thead><tr><th>Date</th><th>Name</th><th></th></tr></thead><tbody>${S.holidays.slice().sort((a, b) => a.date.localeCompare(b.date)).map((h) => `<tr><td class="mono">${h.date} <small>${DOW[E.dow(h.date)]}</small></td><td>${esc(h.name)}</td><td><button class="btn sm danger" data-act="delHoliday" data-d="${h.date}">Remove</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="formrow" style="margin-top:12px"><label class="f">Date<input type="date" id="new-h-date"></label><label class="f">Name<input type="text" id="new-h-name" placeholder="Holiday name"></label><button class="btn primary" data-act="addHoliday">Add holiday</button></div>`;
+  }
+  function setupLeaves() {
+    const lv = S.leaves.filter((l) => l.date.startsWith(ui.ym)).sort((a, b) => a.date.localeCompare(b.date) || ename(a.empId).localeCompare(ename(b.empId)));
+    const cv = (S.covers || []).filter((c) => c.date.startsWith(ui.ym));
+    return `<h3>Leaves and comp-offs in ${monthLabel(ui.ym)}</h3><div class="tbl-wrap"><table class="t"><thead><tr><th>Employee</th><th>Date</th><th>Type</th><th>Note</th><th></th></tr></thead><tbody>${lv.map((l) => `<tr><td>${esc(ename(l.empId))}</td><td class="mono">${sd(l.date)}</td><td>${l.type === 'COMPOFF' ? 'Comp-off' : 'Leave'}</td><td>${esc(l.note || '')}</td><td><button class="btn sm danger" data-act="delLeave" data-id="${l.id}">Remove</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">None this month.</td></tr>'}</tbody></table></div>
+      <p class="muted">Add leave from the Changes tab to see its impact first.</p>
+      <h3>Manual cover assignments</h3><div class="tbl-wrap"><table class="t"><thead><tr><th>Date</th><th>Employee</th><th>Covers</th><th></th></tr></thead><tbody>${cv.map((c, i) => `<tr><td class="mono">${sd(c.date)}</td><td>${esc(ename(c.empId))}</td><td>${esc(plabel(c.processId))}</td><td><button class="btn sm danger" data-act="delCover" data-i="${S.covers.indexOf(c)}">Remove</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">None. Covers are created from the conflict resolver.</td></tr>'}</tbody></table></div>`;
+  }
+  function setupData() {
+    return `<div class="stack"><p class="muted" style="margin:0">All data is stored in this browser. Export it, import a saved copy, or reset to the sample dataset.</p>
+      <div class="bar"><button class="btn" data-act="exportJson">Show JSON</button><button class="btn" data-act="importJson">Import pasted JSON</button><button class="btn danger" data-act="reset">Reset to sample data</button></div>
+      <textarea id="json" rows="12" placeholder="Press 'Show JSON' to export, or paste JSON here and press Import."></textarea></div>`;
+  }
+
+  /* ---------- guide ---------- */
+  function guide() {
+    return `<section class="panel prose"><h2>How Roster Desk works</h2>
+      <h3>The model</h3><ul><li><b>Pod</b> has a lead and members. <b>Brand</b> owns one or more <b>processes</b> (CS, ACC, NDR, retention…).</li>
+      <li>An <b>assignment</b> links an employee to a process as <b>owner</b> or <b>backup</b>. A single-resource brand is simply one employee owning every process of the brand; a multi-employee brand spreads processes across people or shares a process between them.</li>
+      <li>Each process has an <b>operating calendar</b> (365 days, daily except holidays, Mon–Sat with Sundays and holidays off, …), a <b>shift</b>, a <b>minimum headcount</b>, and optional minimums for weekdays or specific dates.</li>
+      <li>An employee's <b>own schedule</b> is separate from the brand calendar: weekly off, holiday off, leave, comp-off, unavailable weekdays, preferred off days.</li></ul>
+      <h3>How a roster is generated</h3><ul><li>Days when none of an employee's processes operate become automatic offs (Sunday for Mon–Sat processes, holidays for holiday-closed ones). Leave and comp-off are fixed.</li>
+      <li>Each full week needs one weekly off. Employees are scheduled most-constrained first: for every candidate day the engine recomputes coverage for the whole company with that person off, and only accepts days that create no new shortfall and keep runs of working days within the limit (6).</li>
+      <li>Among safe days it prefers preferred off days, days with spare cover, last month's pattern (stability), regular weekdays, and a fair share of weekend offs.</li>
+      <li>If no safe day exists, the weekly off is still placed where it hurts least and the gap is reported. Coverage beats preference; the roster is never silently invalid.</li>
+      <li>A repair pass swaps weekly offs inside a week to remove remaining shortfalls.</li></ul>
+      <h3>How validation works</h3><ul><li>Coverage per process and day: owners working, plus manual covers, plus backups deployed. A backup can serve several processes of <i>one</i> brand but never two brands on the same day, and not while their own owned process on another brand has an overlapping shift.</li>
+      <li><b>Mandatory:</b> coverage shortfalls, no weekly off in a full week, more than 6 working days in a row, working on an unavailable weekday, a process with no owner. <b>Warnings:</b> overlapping shifts, 7-day processes without enough headcount for weekly offs, one absence causing gaps in several brands, manual work on closed days. <b>Preferences:</b> weekly off not on a preferred day. <b>Info:</b> holiday work (comp-off owed).</li></ul>
+      <h3>Handling changes</h3><ul><li>The Changes tab previews a leave, comp-off, a date-specific staffing need or a calendar change. It shows new conflicts if you only flag the gaps, and the result of a stable re-plan (how many cells move).</li>
+      <li>The conflict resolver ranks fixes: add an already-working person as cover, swap a weekly off inside the week, or call someone in on their off day. Each option is simulated first and only fixes that clear the gap are offered.</li></ul>
+      <h3>Assumptions</h3><ul><li>One weekly off per Monday–Sunday week; weeks with fewer than 5 days in the month (month edges) need none, but the 6-day run limit still applies. A week with two or more leave/holiday days needs no separate weekly off.</li>
+      <li>Working on a public holiday earns a comp-off (shown as info). Leaves and comp-offs are approved inputs.</li>
+      <li>Employees with no owned process follow the processes they back up; if they back none, Mon–Sat with holidays off.</li>
+      <li>Previous-month carry-over is not modelled; each month starts a fresh run count.</li>
+      <li>In the sample, Lumen Lighting and Tulsi Teas have single owners with no backup. Their December leave and comp-off create real gaps so you can see detection and resolution.</li></ul></section>`;
+  }
+
+  /* ---------- modals ---------- */
+  function modalHtml() {
+    const m = ui.modal; if (!m) return '';
+    const close = '<button class="btn sm" data-act="closeModal">Close</button>';
+    if (m.type === 'csv') return `<div class="scrim" data-act="closeModal"><div class="modal wide" data-stop><div class="bar" style="justify-content:space-between"><h2>Roster CSV · ${monthLabel(ui.ym)}</h2><div class="bar"><button class="btn primary sm" data-act="copyCsv">Copy</button>${close}</div></div><textarea id="csv" rows="16" readonly>${esc(m.text)}</textarea><small>Paste into Excel or Google Sheets. Codes: W working, WH worked a holiday, WO weekly off, PH holiday off, L leave, CO comp-off.</small></div></div>`;
+    if (m.type === 'cell') {
+      const e = M.emp[m.e]; const cur = E.cellOf(V.ctx, RO, m.e, m.d);
+      const defs = [['W', 'Working', 'Mark as working'], ['WO', 'Weekly off', 'Give a weekly off'], ['L', 'Leave', 'Approved leave'], ['CO', 'Comp-off', 'Approved comp-off'], ['AUTO', 'Reset', 'Back to automatic']];
+      return `<div class="scrim" data-act="closeModal"><div class="modal" data-stop><div class="bar" style="justify-content:space-between"><div><h2>${esc(e.name)}</h2><small>${sd(m.d)} · currently ${E.REASON[cur.s] || 'working'}${V.ctx.hol.has(m.d) ? ' · public holiday' : ''}</small></div>${close}</div>
+        <div class="opts">${defs.map(([k, l, d], i) => { const pv = m.previews[k]; return `<button class="opt ${cur.s === k ? 'cur' : ''}" data-act="setCell" data-s="${k}"><b>${l}</b><small>${d}</small><small class="${pv.delta > 0 ? 'tag-err' : pv.delta < 0 ? 'tag-ok' : ''}">${pv.delta > 0 ? '+' + pv.delta + ' mandatory conflict' + (pv.delta > 1 ? 's' : '') : pv.delta < 0 ? pv.delta + ' conflicts (improves)' : 'no new conflicts'}</small>${pv.first ? `<small>${esc(pv.first)}</small>` : ''}</button>`; }).join('')}</div>
+        <small>Changes are marked as manual edits and are kept when the roster is re-planned. Leave and comp-off are saved to the leaves table.</small></div></div>`;
+    }
+    if (m.type === 'fix') {
+      const iss = m.issue;
+      return `<div class="scrim" data-act="closeModal"><div class="modal wide" data-stop><div class="bar" style="justify-content:space-between"><h2>Resolve coverage gap</h2>${close}</div>
+        <div class="issue error"><span>${esc(iss.msg)}</span><small>${esc(iss.detail)}</small></div>${suggHtml(iss, m.sugg)}</div></div>`;
+    }
+    return '';
+  }
+
+  /* ---------- actions ---------- */
+  function parseDayMin(t) { const o = {}; String(t).split(',').forEach((x) => { const [k, v] = x.split('=').map((s) => s.trim()); const di = DOW.findIndex((d) => d.toLowerCase() === (k || '').slice(0, 3).toLowerCase()); if (di >= 0 && v !== '' && !isNaN(v)) o[di] = Number(v); }); return o; }
+  function parseDateMin(t) { const o = {}; String(t).split(',').forEach((x) => { const [k, v] = x.split('=').map((s) => s.trim()); if (/^\d{4}-\d{2}-\d{2}$/.test(k || '') && v !== '' && !isNaN(v)) o[k] = Number(v); }); return o; }
+  function removeEmp(id) {
+    S.employees = S.employees.filter((e) => e.id !== id); S.assignments = S.assignments.filter((a) => a.empId !== id);
+    S.leaves = S.leaves.filter((l) => l.empId !== id); S.covers = (S.covers || []).filter((c) => c.empId !== id);
+    S.pods.forEach((p) => { if (p.leadId === id) p.leadId = ''; });
+    Object.values(S.rosters).forEach((r) => delete r.cells[id]);
+  }
+  function removeProc(id) { S.processes = S.processes.filter((p) => p.id !== id); S.assignments = S.assignments.filter((a) => a.processId !== id); S.covers = (S.covers || []).filter((c) => c.processId !== id); }
+  const acts = {
+    tab: (t) => { ui.tab = t.dataset.k; save(); render(); },
+    month: (t) => { ui.ym = shiftMonth(ui.ym, Number(t.dataset.n)); ui.preview = null; save(); render(); },
+    generate: () => { E.generate(S, ui.ym); index(); save(); render(); toast('Roster generated'); },
+    replan: () => { const before = JSON.stringify(RO.cells); E.generate(S, ui.ym, { keepManual: true, stability: true }); save(); render(); toast('Roster re-planned. Existing weekly offs kept where coverage allows.'); },
+    csv: () => { ui.modal = { type: 'csv', text: E.toCSV(S, ui.ym) }; render(); },
+    copyCsv: () => { const t = $('#csv'); t.select(); const done = () => toast('Copied'); try { navigator.clipboard.writeText(t.value).then(done, () => { document.execCommand('copy'); done(); }); } catch (e) { try { document.execCommand('copy'); done(); } catch (e2) { /* selected for manual copy */ } } },
+    closeModal: (t, ev) => { if (ev.target.closest('[data-stop]') && !ev.target.closest('[data-act="closeModal"]')) return false; ui.modal = null; render(); },
+    view: (t) => { ui.view = t.dataset.k; save(); render(); },
+    sev: (t) => { ui.sevFilter = t.dataset.k; render(); },
+    onlyProblems: (t) => { ui.onlyProblems = t.checked; render(); },
+    override: (t) => { ui.override = t.checked; render(); },
+    setupTab: (t) => { ui.setup = t.dataset.k; save(); render(); },
+    review: () => mutate(() => { RO.status = 'review'; RO.approvals = {}; }, 'Sent to pod leads for review', [], { keepFresh: true }),
+    approve: (t) => mutate(() => { RO.approvals = RO.approvals || {}; RO.approvals[t.dataset.id] = !RO.approvals[t.dataset.id]; }, `${M.pod[t.dataset.id].name} ${RO.approvals && RO.approvals[t.dataset.id] ? 'approval withdrawn' : 'approved'} by ${ename(M.pod[t.dataset.id].leadId)}`, [], { keepFresh: true }),
+    publish: () => mutate(() => { RO.status = 'published'; }, `Roster published${V.summary.errors ? ' with ' + V.summary.errors + ' open conflicts (override)' : ''}`, [], { keepFresh: true }),
+    draft: () => mutate(() => { RO.status = 'draft'; RO.approvals = {}; }, 'Reopened as draft', [], { keepFresh: true }),
+    cell: (t) => {
+      const e = t.dataset.e, d = t.dataset.d; const previews = {};
+      const base = V.summary.errors;
+      for (const k of ['W', 'WO', 'L', 'CO', 'AUTO']) {
+        const s2 = E.clone(S); E.setCell(s2, ui.ym, e, d, k); const v2 = E.validate(s2, ui.ym);
+        const added = v2.issues.filter((i) => i.sev === 'error' && !V.issues.some((x) => x.id === i.id));
+        previews[k] = { delta: v2.summary.errors - base, first: added[0] ? added[0].msg : '' };
+      }
+      ui.modal = { type: 'cell', e, d, previews }; render();
+    },
+    setCell: (t) => { const { e, d } = ui.modal; const s = t.dataset.s; ui.modal = null; mutate(() => E.setCell(S, ui.ym, e, d, s), `${ename(e)} · ${sd(d)} set to ${s === 'AUTO' ? 'automatic' : s}`, [e], { keepFresh: true }); },
+    fix: (t) => { const iss = V.issues.find((i) => i.cat === 'coverage' && i.processId === t.dataset.p && i.date === t.dataset.d); if (!iss) return; ui.modal = { type: 'fix', issue: iss, sugg: E.suggest(S, ui.ym, iss) }; ui.sugg[iss.id] = ui.modal.sugg; render(); },
+    autoFix: (t) => {
+      const pid = t.dataset.p; let fixed = 0, guard = 0; const log = [];
+      const s2 = S; // operate on live state, then persist once
+      while (guard++ < 40) {
+        const v = E.validate(s2, ui.ym);
+        const iss = v.issues.find((i) => i.cat === 'coverage' && i.processId === pid);
+        if (!iss) break;
+        const sg = E.suggest(s2, ui.ym, iss, 1)[0];
+        if (!sg) break;
+        E.applyAction(s2, ui.ym, Object.assign({}, sg, { log: null })); fixed++; log.push(sg.text);
+      }
+      ui.sugg = {};
+      mutate(() => {}, fixed ? `Auto-resolved ${fixed} gap day${fixed > 1 ? 's' : ''} on ${plabel(pid)}: ${log.slice(0, 3).join(' ')}${log.length > 3 ? ' …' : ''}` : null, [], { keepFresh: true });
+      toast(fixed ? `Resolved ${fixed} day${fixed > 1 ? 's' : ''}` : 'No automatic fix found. Add a backup in Setup › Assignments.');
+    },
+    suggest: (t) => { const iss = V.issues.find((i) => i.id === t.dataset.id); ui.sugg[iss.id] = E.suggest(S, ui.ym, iss); render(); },
+    applySugg: (t) => { const sg = ui.sugg[t.dataset.id][Number(t.dataset.k)]; ui.sugg = {}; ui.modal = null; mutate(() => E.applyAction(S, ui.ym, Object.assign({}, sg, { log: null })), sg.log, sg.empIds, { keepFresh: true }); toast('Applied. Conflicts re-checked.'); },
+    preview: () => {
+      const ch = changeFromForm(); ui.chEmp = $('#ch-emp') && $('#ch-emp').value; ui.chFrom = $('#ch-from') && $('#ch-from').value; ui.chTo = $('#ch-to') && $('#ch-to').value; ui.chProc = $('#ch-proc') && $('#ch-proc').value; ui.chMin = $('#ch-min') && $('#ch-min').value; ui.chCal = $('#ch-cal') && $('#ch-cal').value;
+      if (ch.kind === 'leave' && (!ch.from || !ch.empId)) { toast('Choose an employee and date'); return; }
+      const flag = E.previewChange(S, ui.ym, ch, false); const replan = E.previewChange(S, ui.ym, ch, true);
+      ui.preview = { ch, before: flag.before, flag: { after: flag.after, added: flag.added, resolved: flag.resolved }, replan: { after: replan.after, added: replan.added, resolved: replan.resolved, cellChanges: replan.cellChanges } };
+      render();
+    },
+    applyChange: (t) => {
+      const { ch } = ui.preview; const mode = t.dataset.mode;
+      const desc = ch.kind === 'leave' ? `${ename(ch.empId)} ${ch.type === 'COMPOFF' ? 'comp-off' : 'leave'} ${sd(ch.from)}${ch.to !== ch.from ? ' to ' + sd(ch.to) : ''}` : `${plabel(ch.processId)} requirement changed`;
+      ui.preview = null;
+      mutate(() => { E.applyChange(S, ui.ym, ch); if (mode === 'replan') E.generate(S, ui.ym, { keepManual: true, stability: true }); }, desc + (mode === 'replan' ? ' (re-planned)' : ' (gaps flagged)'), ch.empId ? [ch.empId] : [], { keepFresh: mode === 'replan' });
+      toast('Change applied');
+    },
+    scenario: (t) => {
+      const k = t.dataset.k; const days = V.ctx.days;
+      const byName = (n) => S.employees.find((e) => e.name === n);
+      ui.preview = null;
+      if (k === 'solo') { ui.chKind = 'leave'; ui.chEmp = (byName('Rohan Desai') || S.employees[0]).id; ui.chFrom = days[6]; ui.chTo = days[7]; }
+      if (k === 'oneofthree') { ui.chKind = 'leave'; ui.chEmp = (byName('Kavya Reddy') || S.employees[0]).id; ui.chFrom = days[9]; ui.chTo = days[11]; }
+      if (k === 'sale') { ui.chKind = 'datemin'; const p = S.processes.find((x) => x.name === 'Customer Support' && M.brand[x.brandId].name === 'Cobalt Footwear'); ui.chProc = p ? p.id : S.processes[0].id; ui.chFrom = days.find((d) => E.dow(d) === 0 && d > days[8]); ui.chMin = 2; }
+      save(); render(); acts.preview();
+    },
+    del: (t) => { const { coll, id } = t.dataset; mutate(() => { if (coll === 'employees') removeEmp(id); else if (coll === 'processes') removeProc(id); else if (coll === 'brands') { S.processes.filter((p) => p.brandId === id).forEach((p) => removeProc(p.id)); S.brands = S.brands.filter((b) => b.id !== id); } else S[coll] = S[coll].filter((x) => x.id !== id); }); },
+    toggleDay: (t) => { const { coll, id, field, day } = t.dataset; mutate(() => { const it = S[coll].find((x) => x.id === id); const a = it[field] || []; const n = Number(day); it[field] = a.includes(n) ? a.filter((x) => x !== n) : a.concat(n); }); },
+    addEmp: () => { const n = $('#new-emp').value.trim(); if (!n) return toast('Enter a name'); mutate(() => S.employees.push({ id: E.uid('e'), name: n, podId: $('#new-emp-pod').value, prefOff: [], unavailDow: [], role: 'Agent' })); },
+    addPod: () => { const n = $('#new-pod').value.trim(); if (!n) return toast('Enter a name'); mutate(() => S.pods.push({ id: E.uid('pod'), name: n, leadId: $('#new-pod-lead').value })); },
+    addBrand: () => { const n = $('#new-brand').value.trim(); if (!n) return toast('Enter a name'); mutate(() => { const id = E.uid('b'); S.brands.push({ id, name: n }); S.processes.push({ id: E.uid('p'), brandId: id, name: 'Customer Support', calendar: 'NO_SUN_PH', shift: 'GEN', minCoverage: 1, dayMin: {}, dateMin: {} }); }); },
+    addProc: (t) => mutate(() => S.processes.push({ id: E.uid('p'), brandId: t.dataset.id, name: 'New process', calendar: 'NO_SUN_PH', shift: 'GEN', minCoverage: 1, dayMin: {}, dateMin: {} })),
+    addAssign: () => mutate(() => S.assignments.push({ id: E.uid('as'), empId: $('#new-as-emp').value, processId: $('#new-as-proc').value, role: $('#new-as-role').value })),
+    addHoliday: () => { const d = $('#new-h-date').value; if (!d) return toast('Pick a date'); mutate(() => { S.holidays = S.holidays.filter((h) => h.date !== d).concat({ date: d, name: $('#new-h-name').value.trim() || 'Holiday' }); }); },
+    delHoliday: (t) => mutate(() => { S.holidays = S.holidays.filter((h) => h.date !== t.dataset.d); }),
+    delLeave: (t) => mutate(() => { S.leaves = S.leaves.filter((l) => l.id !== t.dataset.id); }),
+    delCover: (t) => mutate(() => { S.covers.splice(Number(t.dataset.i), 1); }),
+    exportJson: () => { $('#json').value = JSON.stringify(S, null, 1); },
+    importJson: () => { try { const o = JSON.parse($('#json').value); if (!o.employees || !o.processes) throw new Error('missing data'); S = o; S.covers = S.covers || []; S.rosters = S.rosters || {}; save(); render(); toast('Imported'); } catch (e) { toast('Could not import: ' + e.message); } },
+    reset: () => { S = window.SampleData.makeSample(); E.generate(S, '2026-12'); ui.ym = '2026-12'; ui.preview = null; save(); render(); toast('Sample data restored'); },
+  };
+
+  document.addEventListener('click', (ev) => {
+    const t = ev.target.closest('[data-act]');
+    if (!t) return;
+    const fn = acts[t.dataset.act];
+    if (!fn) return;
+    if (t.dataset.act === 'closeModal') { if (ev.target.closest('[data-stop]') && !ev.target.closest('button[data-act="closeModal"]')) return; }
+    if (t.tagName === 'INPUT' && t.type === 'checkbox') return; // handled on change
+    fn(t, ev);
+  });
+  document.addEventListener('change', (ev) => {
+    const t = ev.target;
+    if (t.matches('input[type=checkbox][data-act]')) { acts[t.dataset.act](t); return; }
+    if (t.dataset.bind) {
+      const k = t.dataset.bind; ui[k] = t.value; if (k === 'chKind') ui.preview = null; save(); render(); return;
+    }
+    if (t.dataset.field && t.dataset.coll) {
+      const { coll, id, field, type } = t.dataset;
+      const it = S[coll].find((x) => x.id === id); if (!it) return;
+      let v = t.value;
+      if (type === 'num') v = Number(v); else if (type === 'daymin') v = parseDayMin(v); else if (type === 'datemin') v = parseDateMin(v);
+      mutate(() => { it[field] = v; });
+    }
+  });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && ui.modal) { ui.modal = null; render(); } });
+
+  /* ---------- boot ---------- */
+  function boot() {
+    loadUI(); load(); index();
+    if (!S.rosters[ui.ym] && ui.ym === '2026-12') E.generate(S, ui.ym);
+    render();
+  }
+  boot();
+})();
+
+</script>
+</body></html>
